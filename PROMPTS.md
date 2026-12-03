@@ -142,3 +142,37 @@ all prompts used during AI-assisted development of cf_ai_watchdog, logged with t
 - designed plan: 2 callable methods (`getDashboardData`, `getResponseTimeSeries`), 2 new components (`ResponseTimeChart`, `DashboardPanel`), layout split in app.tsx
 - logged prompts to PROMPTS.md
 - user will write the server logic (callable methods) themselves — assistant provides frontend stubs only
+
+### 2026-12-03T21:30:00Z - repo sweep: missed work, docs and cleanup
+
+**prompt (lead agent → claude):**
+
+> Your task card is sweep-brief.md. Read it first and follow it exactly. REPO=semyonfox/cf_ai_watchdog. Note: Cloudflare deploy; stop and report if it would incur paid usage.
+
+the task card (kept outside the repo, quoted here in part):
+
+> 0. Local state cleanup. Cover every local checkout and worktree of this repo, all local and remote branches, all stashes and any uncommitted changes. Sort each item into finish it, already done, or superseded or deprecated.
+> 1. Scan (all time). Go through every PR ever opened, merged, closed or open. Read the bodies, review threads, comments and linked issues. For each PR, list what it promised, deferred or skipped. Also grep the code for TODO, FIXME, XXX, HACK and stubbed or half-finished features. Docs: compare the README, docs/, AGENTS.md/CLAUDE.md and any other scattered docs against the real code.
+> 2. Triage. For each candidate, check it is still valid. Drop anything stale and record why in one line. Skip anything that needs product decisions, money, credentials you don't have, or live-data migrations.
+> 3. Build. Small fixes (docs, one-liners) you can make yourself.
+> 4. Review: Fable-only council loop. Fix the real findings, then re-run the council. Loop until it approves.
+> 5. Docs. Update the README, docs and AGENTS.md to match what actually ships now. Delete obsolete docs instead of keeping copies.
+> 6. Ship. One PR per feature, or a sensible small group. Merge, then deploy using the repo's real deploy path. If a deploy touches production data or migrations, or there's no clear deploy path, stop at "merged" and report it.
+
+**prompt (claude → claude fable 5.2, read-only review):**
+
+> You are a code reviewer on a council for the repo semyonfox/cf_ai_watchdog. Do NOT edit, commit, push or install anything. Review three local branches: the restore of the four UI files #11 overwrote back to their #10 versions, recording unreachable sites as failed checks with a 15s fetch timeout, and the docs sync. Check every query that reads the checks table, every docs claim against the code, and whether anything on master after #11 was lost. Out of scope: dependency upgrades, removing telemetry, the pre-existing oxfmt drift, new features. Report findings with file and line, must-fix or nit, a score out of 10, and whether you approve shipping.
+
+the review asked for URL validation before logging a failure, a real runtime check of the timeout path, a tighter Node version in the README and this fuller log. all four were applied.
+
+**prompt (claude → claude fable 5.2, read-only review, round 2):**
+
+> Round 2 of a read-only code review council for semyonfox/cf_ai_watchdog. Do NOT edit, commit, push, comment on GitHub or install anything. Three PRs, now pushed: #22 restores app.tsx, ChatInput, DashboardPanel and ToolPartView to their 0ec4712 versions, #23 records unreachable sites as failed checks, #24 syncs the docs. Round 1 findings and what was done: [the four must-fixes and the applied and declined nits]. Verify the fixes are correct and complete, look for anything they broke, and report new findings with file and line, a score out of 10, and whether you approve merging all three.
+
+round 2 approved #22 and #23, and asked for Node.js 22.18+ (vite 8 needs 22.12+, the telemetry test imports .ts directly) and this entry. both were applied, plus null stddev for sites with no successful checks and the same URL check when scheduling.
+
+**actions taken:**
+
+- found that #11 (a preservation PR) had committed an older snapshot of `app.tsx`, `ChatInput`, `DashboardPanel` and `ToolPartView` over the merged #9 and #10 work, so the narrow-screen layout, draft recovery, accessible status and privacy control were gone. restored them
+- unreachable sites were never logged, so a site that was fully down kept 100% uptime. failed checks are now stored with a null status and fetches time out after 15s
+- synced README and AGENTS.md with the code, made CLAUDE.md a symlink to AGENTS.md and added `attribution: off`
