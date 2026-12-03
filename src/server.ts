@@ -246,7 +246,7 @@ export class ChatAgent extends AIChatAgent<Env> {
                 min: core.min_ms,
                 max: core.max_ms,
                 avg: core.avg_ms,
-                stddev: stddev(times),
+                stddev: times.length > 0 ? stddev(times) : null,
                 p95
               },
               statusCodes: Object.fromEntries(
@@ -384,6 +384,7 @@ export class ChatAgent extends AIChatAgent<Env> {
           execute: async ({ url, when, description }) => {
             if (when.type === "no-schedule")
               return "Not a valid schedule input";
+            if (!isHttpUrl(url)) return `Not a valid http or https URL: ${url}`;
             const input =
               when.type === "scheduled"
                 ? when.date
