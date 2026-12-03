@@ -17,6 +17,15 @@ import {
   diffHeaders,
   auditSecurityHeaders
 } from "./lib/helpers";
+
+const CHECK_TIMEOUT_MS = 15_000;
+
+function isHttpUrl(url: string) {
+  if (!URL.canParse(url)) return false;
+  const { protocol } = new URL(url);
+  return protocol === "http:" || protocol === "https:";
+}
+
 export class ChatAgent extends AIChatAgent<Env> {
   // called once when the DO is first created — sets up the checks table
   onStart() {
@@ -26,16 +35,54 @@ export class ChatAgent extends AIChatAgent<Env> {
       redirected INTEGER DEFAULT 0, final_url TEXT, checked_at TEXT NOT NULL)`;
   }
 
-  // fetch a URL, measure timing, collect headers, and log to SQLite
+  // fetch a URL, measure timing, collect headers, and log to SQLite.
+  // unreachable sites (dns failure, refused, timeout) are logged with a null
+  // status so they count as downtime instead of vanishing from history
   private async fetchAndLog(url: string) {
+    const checkedAt = new Date().toISOString();
+    // bad input isn't downtime, so it's reported without writing a row
+    if (!isHttpUrl(url)) {
+      const error = "not a valid http or https URL";
+      this.broadcast(
+        JSON.stringify({
+          type: "site-check-error",
+          url,
+          error,
+          timestamp: checkedAt
+        })
+      );
+      return { url, reachable: false, error };
+    }
     const start = Date.now();
-    const response = await fetch(url);
+    let response: Response;
+    try {
+      response = await fetch(url, {
+        signal: AbortSignal.timeout(CHECK_TIMEOUT_MS)
+      });
+    } catch (error) {
+      const message =
+        error instanceof Error && error.name === "TimeoutError"
+          ? `timed out after ${CHECK_TIMEOUT_MS}ms`
+          : String(error);
+      this
+        .sql`INSERT INTO checks (url, status, response_time, headers, redirected, final_url, checked_at)
+        VALUES (${url}, ${null}, ${null}, ${null}, ${0}, ${null}, ${checkedAt})`;
+      this.broadcast(
+        JSON.stringify({
+          type: "site-check-error",
+          url,
+          error: message,
+          timestamp: checkedAt
+        })
+      );
+      return { url, reachable: false, error: message };
+    }
     const responseTime = Date.now() - start;
     const headers = Object.fromEntries(response.headers.entries());
     const redirected = response.redirected ? 1 : 0;
     this
       .sql`INSERT INTO checks (url, status, response_time, headers, redirected, final_url, checked_at)
-      VALUES (${url}, ${response.status}, ${responseTime}, ${JSON.stringify(headers)}, ${redirected}, ${response.url}, ${new Date().toISOString()})`;
+      VALUES (${url}, ${response.status}, ${responseTime}, ${JSON.stringify(headers)}, ${redirected}, ${response.url}, ${checkedAt})`;
     this.broadcast(
       JSON.stringify({
         type: "site-check",
@@ -44,11 +91,12 @@ export class ChatAgent extends AIChatAgent<Env> {
         responseTime,
         redirected: response.redirected,
         finalUrl: response.url,
-        timestamp: new Date().toISOString()
+        timestamp: checkedAt
       })
     );
     return {
       url,
+      reachable: true,
       finalUrl: response.url,
       status: response.status,
       statusText: response.statusText,
@@ -172,20 +220,21 @@ export class ChatAgent extends AIChatAgent<Env> {
             // header diff: earliest vs latest check
             const earliest = since
               ? this
-                  .sql`SELECT headers FROM checks WHERE url=${url} AND checked_at>=${since} ORDER BY checked_at ASC LIMIT 1`
+                  .sql`SELECT headers FROM checks WHERE url=${url} AND checked_at>=${since} AND headers IS NOT NULL ORDER BY checked_at ASC LIMIT 1`
               : this
-                  .sql`SELECT headers FROM checks WHERE url=${url} ORDER BY checked_at ASC LIMIT 1`;
+                  .sql`SELECT headers FROM checks WHERE url=${url} AND headers IS NOT NULL ORDER BY checked_at ASC LIMIT 1`;
             const latest = since
               ? this
-                  .sql`SELECT headers FROM checks WHERE url=${url} AND checked_at>=${since} ORDER BY checked_at DESC, id DESC LIMIT 1`
+                  .sql`SELECT headers FROM checks WHERE url=${url} AND checked_at>=${since} AND headers IS NOT NULL ORDER BY checked_at DESC, id DESC LIMIT 1`
               : this
-                  .sql`SELECT headers FROM checks WHERE url=${url} ORDER BY checked_at DESC, id DESC LIMIT 1`;
+                  .sql`SELECT headers FROM checks WHERE url=${url} AND headers IS NOT NULL ORDER BY checked_at DESC, id DESC LIMIT 1`;
             const oldH = parseHeaders(
               Array.isArray(earliest) ? earliest[0]?.headers : null
             );
             const newH = parseHeaders(
               Array.isArray(latest) ? latest[0]?.headers : null
             );
+            const hasHeaders = Array.isArray(latest) && latest.length > 0;
             return {
               url,
               since: since ?? "all-time",
@@ -197,18 +246,25 @@ export class ChatAgent extends AIChatAgent<Env> {
                 min: core.min_ms,
                 max: core.max_ms,
                 avg: core.avg_ms,
-                stddev: stddev(times),
+                stddev: times.length > 0 ? stddev(times) : null,
                 p95
               },
               statusCodes: Object.fromEntries(
                 (Array.isArray(statusQ) ? statusQ : []).map(
-                  (r) => [String(r.status), r.count] as const
+                  (r) =>
+                    [
+                      r.status === null ? "unreachable" : String(r.status),
+                      r.count
+                    ] as const
                 )
               ),
               redirects:
                 Array.isArray(redirQ) && redirQ.length > 0 ? redirQ : null,
-              headerChanges: diffHeaders(oldH, newH),
-              currentSecurityHeaders: auditSecurityHeaders(newH)
+              // null when every check failed, so missing headers aren't reported as a regression
+              headerChanges: hasHeaders ? diffHeaders(oldH, newH) : null,
+              currentSecurityHeaders: hasHeaders
+                ? auditSecurityHeaders(newH)
+                : null
             };
           }
         }),
@@ -232,10 +288,10 @@ export class ChatAgent extends AIChatAgent<Env> {
             const rows = since
               ? this
                   .sql`SELECT strftime(${fmt}, checked_at) AS period, response_time
-                  FROM checks WHERE url=${url} AND checked_at>=${since} ORDER BY checked_at ASC`
+                  FROM checks WHERE url=${url} AND response_time IS NOT NULL AND checked_at>=${since} ORDER BY checked_at ASC`
               : this
                   .sql`SELECT strftime(${fmt}, checked_at) AS period, response_time
-                  FROM checks WHERE url=${url} ORDER BY checked_at ASC`;
+                  FROM checks WHERE url=${url} AND response_time IS NOT NULL ORDER BY checked_at ASC`;
             const arr = Array.isArray(rows) ? rows : [];
             if (arr.length === 0)
               return { message: "No trend data found.", url };
@@ -291,7 +347,7 @@ export class ChatAgent extends AIChatAgent<Env> {
           }),
           execute: async ({ url, limit }) => {
             const rows = this.sql`SELECT id, headers, checked_at FROM checks
-              WHERE url=${url} ORDER BY checked_at DESC LIMIT ${limit}`;
+              WHERE url=${url} AND headers IS NOT NULL ORDER BY checked_at DESC LIMIT ${limit}`;
             const arr = Array.isArray(rows) ? rows : [];
             if (arr.length === 0)
               return { message: "No header records found.", url };
@@ -328,6 +384,7 @@ export class ChatAgent extends AIChatAgent<Env> {
           execute: async ({ url, when, description }) => {
             if (when.type === "no-schedule")
               return "Not a valid schedule input";
+            if (!isHttpUrl(url)) return `Not a valid http or https URL: ${url}`;
             const input =
               when.type === "scheduled"
                 ? when.date
@@ -420,19 +477,7 @@ export class ChatAgent extends AIChatAgent<Env> {
 
   // runs on scheduled alarm — payload is a URL (set by scheduleSiteCheck)
   async executeTask(url: string, _task: Schedule<string>) {
-    try {
-      await this.fetchAndLog(url);
-    } catch (error) {
-      // broadcast failure so the client knows something went wrong
-      this.broadcast(
-        JSON.stringify({
-          type: "site-check-error",
-          url,
-          error: String(error),
-          timestamp: new Date().toISOString()
-        })
-      );
-    }
+    await this.fetchAndLog(url);
   }
 }
 
