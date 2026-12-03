@@ -163,7 +163,13 @@ the task card (kept outside the repo, quoted here in part):
 
 > You are a code reviewer on a council for the repo semyonfox/cf_ai_watchdog. Do NOT edit, commit, push or install anything. Review three local branches: the restore of the four UI files #11 overwrote back to their #10 versions, recording unreachable sites as failed checks with a 15s fetch timeout, and the docs sync. Check every query that reads the checks table, every docs claim against the code, and whether anything on master after #11 was lost. Out of scope: dependency upgrades, removing telemetry, the pre-existing oxfmt drift, new features. Report findings with file and line, must-fix or nit, a score out of 10, and whether you approve shipping.
 
-the review asked for URL validation before logging a failure, a real runtime check of the timeout path, Node 22+ in the README and this fuller log. all four were applied.
+the review asked for URL validation before logging a failure, a real runtime check of the timeout path, a tighter Node version in the README and this fuller log. all four were applied.
+
+**prompt (claude → claude fable 5.2, read-only review, round 2):**
+
+> Round 2 of a read-only code review council for semyonfox/cf_ai_watchdog. Do NOT edit, commit, push, comment on GitHub or install anything. Three PRs, now pushed: #22 restores app.tsx, ChatInput, DashboardPanel and ToolPartView to their 0ec4712 versions, #23 records unreachable sites as failed checks, #24 syncs the docs. Round 1 findings and what was done: [the four must-fixes and the applied and declined nits]. Verify the fixes are correct and complete, look for anything they broke, and report new findings with file and line, a score out of 10, and whether you approve merging all three.
+
+round 2 approved #22 and #23, and asked for Node.js 22.18+ (vite 8 needs 22.12+, the telemetry test imports .ts directly) and this entry. both were applied, plus null stddev for sites with no successful checks and the same URL check when scheduling.
 
 **actions taken:**
 

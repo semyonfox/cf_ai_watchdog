@@ -77,7 +77,7 @@ directly via the Agents SDK's `callable` pattern.
 
 ## Setup
 
-Prerequisites: Node.js 22+ and pnpm.
+Prerequisites: Node.js 22.18+ and pnpm.
 
 ```bash
 git clone https://github.com/semyonfox/cf_ai_watchdog.git
