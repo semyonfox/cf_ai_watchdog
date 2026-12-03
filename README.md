@@ -19,15 +19,16 @@ to someone who isn't reading RFCs for fun.
 
 The agent fetches sites, logs response times and headers into the DO's built-in
 SQLite, audits nine security headers, tracks changes over time, and explains
-everything through the chat. The dashboard on the right shows response time
-charts and scheduled tasks. It's a single Durable Object doing coordination,
+everything through the chat. The dashboard beside the chat (or behind a
+Dashboard tab on narrow screens) shows response time charts and scheduled tasks. It's a single Durable Object doing coordination,
 storage, and real-time sync. No external databases, no queues, no extra services.
 
 ## What it does
 
 - **Live site checks**: fetches a URL, measures response time, captures all
   response headers, logs everything to SQLite, and returns a structured result
-  for the LLM to interpret
+  for the LLM to interpret. A site that can't be reached within 15 seconds is
+  logged as a failed check, so it counts against uptime
 - **Security header auditing**: checks for HSTS, CSP, X-Frame-Options,
   Referrer-Policy, Permissions-Policy, and four others, flagging what's missing
   or misconfigured
@@ -72,11 +73,11 @@ directly via the Agents SDK's `callable` pattern.
 | Frontend        | React 19, `@cloudflare/kumo`, Tailwind CSS v4        |
 | Storage         | DO built-in SQLite                                   |
 | Charts          | ECharts via Kumo's `TimeseriesChart`                 |
-| Tooling         | Vite 7, TypeScript 5.9, oxlint, oxfmt                |
+| Tooling         | Vite 8, TypeScript 7, oxlint, oxfmt                  |
 
 ## Setup
 
-Prerequisites: Node.js 20+ and pnpm.
+Prerequisites: Node.js 22+ and pnpm.
 
 ```bash
 git clone https://github.com/semyonfox/cf_ai_watchdog.git
@@ -110,23 +111,39 @@ pnpm run check    # format check + lint + typecheck
 pnpm run types    # regenerate env.d.ts from wrangler config
 pnpm run format   # auto-format with oxfmt
 pnpm run lint     # lint with oxlint
+node --test tests/anonymousTelemetry.test.mjs   # privacy regressions
 ```
+
+### Anonymous statistics
+
+Off by default and off in this repo. They only send anything when both
+`VITE_ANONYMOUS_TELEMETRY_ENABLED=true` and `VITE_ANONYMOUS_TELEMETRY_ENDPOINT`
+are set at build time. Once a deployer turns them on, visitors are counted
+unless Do Not Track, Global Privacy Control or the in-app Privacy switch turns
+them off. See [docs/privacy.md](docs/privacy.md) for exactly what would be sent.
 
 ## Project structure
 
 ```
 src/
-  server.ts              agent class, 8 tools, alarm handler, system prompt
+  server.ts              agent class, 9 tools, dashboard methods, alarm handler, system prompt
   client.tsx             React entry point
-  app.tsx                chat UI + dashboard layout
+  app.tsx                chat UI, dashboard layout, status announcements
   lib/
     helpers.ts           stddev, header parsing, security audit, data URI handling
+    telemetry.ts         anonymous stats wiring (off unless the deployer configures it)
+    anonymousTelemetry.ts  the rate-limited, allowlisted stats client
   components/
-    ChatInput.tsx        message input with image attachment support
-    DashboardPanel.tsx   sidebar with charts, sites list, scheduled tasks
-    ResponseTimeChart.tsx  ECharts line chart wrapper
+    ChatInput.tsx        message input with image attachments and draft recovery
+    DashboardPanel.tsx   charts, sites list, scheduled tasks, refresh and retry
+    ResponseTimeChart.tsx  ECharts line chart with a text summary and sample table
+    PrivacyControl.tsx   in-app switch for anonymous stats
     ThemeToggle.tsx      dark/light mode toggle
-    ToolPartView.tsx     tool call status cards (running, done, approval)
+    ToolPartView.tsx     tool call status cards (running, done, failed, approval)
+tests/
+  anonymousTelemetry.test.mjs  privacy regressions for the stats client
+docs/
+  privacy.md             what anonymous stats would send
 ```
 
 ## Tools the agent has access to

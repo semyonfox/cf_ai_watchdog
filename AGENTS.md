@@ -1,5 +1,7 @@
 # AGENTS.md - cf_ai_watchdog
 
+attribution: off
+
 ## what this is
 
 a site health monitoring agent for the Cloudflare Summer 2026 SWE Internship application.
@@ -8,58 +10,51 @@ and performance issues, explains findings via an LLM, and monitors sites on a sc
 
 ## required components (all four must be present)
 
-1. **LLM** — Workers AI with `@cf/moonshotai/kimi-k2.5` (Cloudflare starter default, swappable)
-2. **Workflow/coordination** — Durable Object alarm-based scheduled monitoring
-3. **User input via chat** — React frontend with `useAgentChat` hook
-4. **Memory/state** — DO state for watchlist, built-in SQLite for check history
+1. **LLM**: Workers AI with `@cf/moonshotai/kimi-k2.5` (Cloudflare starter default, swappable)
+2. **Workflow/coordination**: Durable Object alarms via `this.schedule()` for recurring checks
+3. **User input via chat**: React frontend with the `useAgentChat` hook
+4. **Memory/state**: the DO's built-in SQLite `checks` table. the monitored sites list is
+   derived from it, there is no separate watchlist in `this.state`
 
 ## cloudflare services in scope
 
-Workers, Workers AI, Durable Objects (with SQLite), Pages — nothing else.
+Workers (with static assets for the frontend), Workers AI and Durable Objects with SQLite.
 no KV, D1, R2, Vectorize, Workflows-as-a-service, or external APIs.
 
 ## file structure
 
 ```
 src/
-  server.ts   — agent class, tools, alarm handler, system prompt
-  client.tsx  — React entry point
-  app.tsx     — chat UI and monitored sites sidebar
+  server.ts       agent class, tools, callable dashboard methods, alarm handler, system prompt
+  client.tsx      React entry point
+  app.tsx         chat UI, narrow-screen chat/dashboard switch, status announcements
+  lib/            helpers (stats, header audit), anonymous telemetry (off unless the deployer configures it)
+  components/     chat input, dashboard panel, chart, tool cards, theme and privacy controls
+tests/            node --test privacy regressions for the telemetry client
+docs/privacy.md   what the optional anonymous stats send and when they stay off
 ```
 
 ## key patterns
 
-- `agents` package provides `AIChatAgent`, `routeAgentRequest`, `callable`
-- `workers-ai-provider` wraps Workers AI for use with Vercel AI SDK's `streamText`
-- `@cloudflare/ai-chat` provides the `useAgentChat` React hook
-- `@cloudflare/kumo` is the UI component library
-- state syncs to frontend automatically via `this.state` on the DO
-- SQLite is accessed via `this.sql` on the DO
-- alarm scheduling via `this.schedule()` / `alarm()` method
-
-## implementation order
-
-1. ~~scaffold from agents-starter~~ (done)
-2. strip unnecessary demo code (weather, calculator, timezone tools)
-3. implement `check_site` tool function
-4. wire tool into agent with system prompt
-5. add state management for watchlist
-6. add SQLite table and history logging
-7. implement alarm-based scheduled monitoring
-8. modify frontend sidebar for monitored sites
-9. test locally with `pnpm dev`
-10. deploy with `pnpm run deploy` / `npx wrangler deploy`
-11. write README.md
-12. write PROMPTS.md (ongoing)
-13. push to GitHub + submit
+- `agents` provides `routeAgentRequest`, `callable` and scheduling, `@cloudflare/ai-chat`
+  provides `AIChatAgent` and the `useAgentChat` hook
+- `workers-ai-provider` wraps Workers AI for the AI SDK's `streamText`
+- `@cloudflare/kumo` is the UI component library, its `TimeseriesChart` draws the response-time chart
+- SQLite is accessed via the `this.sql` tagged template, which can't add WHERE clauses
+  dynamically, so each `since` filter has its own query
+- checks that fail to connect are stored with a null status and null headers. uptime
+  counts them as down, header and trend queries skip them
+- the frontend calls `getDashboardData` and `getResponseTimeSeries` directly and listens
+  for `site-check` / `site-check-error` broadcasts
 
 ## commands
 
 ```bash
-pnpm dev          # local dev server (vite + wrangler)
+pnpm dev          # local dev server (vite + wrangler), AI binding runs remote
 pnpm run deploy   # build + deploy to cloudflare
 pnpm run check    # format + lint + typecheck
 pnpm run types    # regenerate env.d.ts
+node --test tests/anonymousTelemetry.test.mjs
 ```
 
 ## prompt logging (CRITICAL)
