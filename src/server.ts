@@ -20,6 +20,12 @@ import {
 
 const CHECK_TIMEOUT_MS = 15_000;
 
+function isHttpUrl(url: string) {
+  if (!URL.canParse(url)) return false;
+  const { protocol } = new URL(url);
+  return protocol === "http:" || protocol === "https:";
+}
+
 export class ChatAgent extends AIChatAgent<Env> {
   // called once when the DO is first created — sets up the checks table
   onStart() {
@@ -33,8 +39,21 @@ export class ChatAgent extends AIChatAgent<Env> {
   // unreachable sites (dns failure, refused, timeout) are logged with a null
   // status so they count as downtime instead of vanishing from history
   private async fetchAndLog(url: string) {
-    const start = Date.now();
     const checkedAt = new Date().toISOString();
+    // bad input isn't downtime, so it's reported without writing a row
+    if (!isHttpUrl(url)) {
+      const error = "not a valid http or https URL";
+      this.broadcast(
+        JSON.stringify({
+          type: "site-check-error",
+          url,
+          error,
+          timestamp: checkedAt
+        })
+      );
+      return { url, reachable: false, error };
+    }
+    const start = Date.now();
     let response: Response;
     try {
       response = await fetch(url, {
@@ -215,6 +234,7 @@ export class ChatAgent extends AIChatAgent<Env> {
             const newH = parseHeaders(
               Array.isArray(latest) ? latest[0]?.headers : null
             );
+            const hasHeaders = Array.isArray(latest) && latest.length > 0;
             return {
               url,
               since: since ?? "all-time",
@@ -240,8 +260,11 @@ export class ChatAgent extends AIChatAgent<Env> {
               ),
               redirects:
                 Array.isArray(redirQ) && redirQ.length > 0 ? redirQ : null,
-              headerChanges: diffHeaders(oldH, newH),
-              currentSecurityHeaders: auditSecurityHeaders(newH)
+              // null when every check failed, so missing headers aren't reported as a regression
+              headerChanges: hasHeaders ? diffHeaders(oldH, newH) : null,
+              currentSecurityHeaders: hasHeaders
+                ? auditSecurityHeaders(newH)
+                : null
             };
           }
         }),
