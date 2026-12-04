@@ -222,3 +222,7 @@ the task card (kept outside the repo, quoted here in part):
 - added `scripts/token-size.mjs` and a `.githooks/pre-commit` that runs it on staged blobs. `pnpm install` sets `core.hooksPath` through the `prepare` script
 - `src/app.tsx` (22,640 bytes) and `src/server.ts` (21,611 bytes) were already over, so `.token-size-baseline.json` lets them be edited without growing. CI checks every tracked file and fails if the baseline gains a file or raises a ceiling
 - added `tests/tokenSize.test.mjs` covering a blocked file, an allowed lockfile, generated file and normal file, a baselined file growing, and the ratchet
+
+### 2026-12-04T18:12:00Z - rebase PR #29
+
+[Scheduled check outcomes prompts](docs/prompts/2026-12-04-scheduled-checks.md).
