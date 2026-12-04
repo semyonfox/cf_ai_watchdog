@@ -17,6 +17,7 @@ import {
   diffHeaders,
   auditSecurityHeaders
 } from "./lib/helpers";
+import { getSiteAnalytics } from "./lib/siteAnalytics";
 import { scheduleCheck, cancelCheck, type ScheduleStore } from "./lib/schedule";
 
 const CHECK_TIMEOUT_MS = 15_000;
@@ -163,85 +164,8 @@ export class ChatAgent extends AIChatAgent<Env> {
                 "ISO 8601 datetime filter (e.g. '2026-03-01T00:00:00Z'). Omit for all-time."
               )
           }),
-          execute: async ({ url, since }) => {
-            // keep the optional clause in separate templates so interpolations stay bound values
-            const agg = since
-              ? this.sql`SELECT COUNT(*) AS total, ROUND(AVG(response_time),0) AS avg_ms,
-                  MIN(response_time) AS min_ms, MAX(response_time) AS max_ms, MIN(checked_at) AS first_at,
-                  MAX(checked_at) AS last_at, ROUND(100.0*SUM(CASE WHEN status>=200 AND status<400 THEN 1 ELSE 0 END)/COUNT(*),2) AS uptime
-                  FROM checks WHERE url=${url} AND checked_at>=${since}`
-              : this.sql`SELECT COUNT(*) AS total, ROUND(AVG(response_time),0) AS avg_ms,
-                  MIN(response_time) AS min_ms, MAX(response_time) AS max_ms, MIN(checked_at) AS first_at,
-                  MAX(checked_at) AS last_at, ROUND(100.0*SUM(CASE WHEN status>=200 AND status<400 THEN 1 ELSE 0 END)/COUNT(*),2) AS uptime
-                  FROM checks WHERE url=${url}`;
-            const core = (Array.isArray(agg) ? agg[0] : agg) as
-              | Record<string, unknown>
-              | undefined;
-            if (!core || core.total === 0)
-              return { message: "No records found.", url };
-            // SQLite has no built-in standard deviation, so calculate it in JS
-            const timesQ = since
-              ? this.sql`SELECT response_time FROM checks WHERE url=${url} AND checked_at>=${since}`
-              : this.sql`SELECT response_time FROM checks WHERE url=${url}`;
-            const times = (Array.isArray(timesQ) ? timesQ : [])
-              .map((r) => r.response_time)
-              .filter((t): t is number => typeof t === "number");
-            const sorted = [...times].sort((a, b) => a - b);
-            const p95 =
-              sorted.length > 0
-                ? sorted[Math.floor(sorted.length * 0.95)]
-                : null;
-            const statusQ = since
-              ? this.sql`SELECT status, COUNT(*) AS count FROM checks WHERE url=${url} AND checked_at>=${since} GROUP BY status ORDER BY count DESC`
-              : this.sql`SELECT status, COUNT(*) AS count FROM checks WHERE url=${url} GROUP BY status ORDER BY count DESC`;
-            const redirQ = since
-              ? this.sql`SELECT DISTINCT final_url, COUNT(*) AS times FROM checks WHERE url=${url} AND redirected=1 AND checked_at>=${since} GROUP BY final_url ORDER BY times DESC`
-              : this.sql`SELECT DISTINCT final_url, COUNT(*) AS times FROM checks WHERE url=${url} AND redirected=1 GROUP BY final_url ORDER BY times DESC`;
-            const earliest = since
-              ? this.sql`SELECT headers FROM checks WHERE url=${url} AND checked_at>=${since} AND headers IS NOT NULL ORDER BY checked_at ASC LIMIT 1`
-              : this.sql`SELECT headers FROM checks WHERE url=${url} AND headers IS NOT NULL ORDER BY checked_at ASC LIMIT 1`;
-            const latest = since
-              ? this.sql`SELECT headers FROM checks WHERE url=${url} AND checked_at>=${since} AND headers IS NOT NULL ORDER BY checked_at DESC, id DESC LIMIT 1`
-              : this.sql`SELECT headers FROM checks WHERE url=${url} AND headers IS NOT NULL ORDER BY checked_at DESC, id DESC LIMIT 1`;
-            const oldH = parseHeaders(
-              Array.isArray(earliest) ? earliest[0]?.headers : null
-            );
-            const newH = parseHeaders(
-              Array.isArray(latest) ? latest[0]?.headers : null
-            );
-            const hasHeaders = Array.isArray(latest) && latest.length > 0;
-            return {
-              url,
-              since: since ?? "all-time",
-              totalChecks: core.total,
-              firstCheck: core.first_at,
-              lastCheck: core.last_at,
-              uptime_pct: core.uptime,
-              responseTime: {
-                min: core.min_ms,
-                max: core.max_ms,
-                avg: core.avg_ms,
-                stddev: times.length > 0 ? stddev(times) : null,
-                p95
-              },
-              statusCodes: Object.fromEntries(
-                (Array.isArray(statusQ) ? statusQ : []).map(
-                  (r) =>
-                    [
-                      r.status === null ? "unreachable" : String(r.status),
-                      r.count
-                    ] as const
-                )
-              ),
-              redirects:
-                Array.isArray(redirQ) && redirQ.length > 0 ? redirQ : null,
-              // leave header results unknown when every check failed to avoid false regressions
-              headerChanges: hasHeaders ? diffHeaders(oldH, newH) : null,
-              currentSecurityHeaders: hasHeaders
-                ? auditSecurityHeaders(newH)
-                : null
-            };
-          }
+          execute: async ({ url, since }) =>
+            getSiteAnalytics(this.ctx.storage, { url, since })
         }),
         getResponseTimeTrend: tool({
           description:

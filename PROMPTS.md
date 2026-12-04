@@ -247,3 +247,9 @@ the task card (kept outside the repo, quoted here in part):
 > Review every comment removed by PR #33. Restore the security, privacy and
 > reliability decisions that still apply and update the comment baseline.
 > Run `pnpm run check` with reduced priority, open a PR and verify CI.
+
+### 2026-12-04T21:47:00Z - library assessment
+
+> Follow Batch 2 P4 for cf_ai_watchdog. Research one library, implement and
+> verify a proof of concept, and grade it. Keep the assessment in the draft PR
+> and scratch folder. Do not deploy or touch the live Cloudflare account.
