@@ -226,3 +226,7 @@ the task card (kept outside the repo, quoted here in part):
 ### 2026-12-04T18:12:00Z - rebase PR #29
 
 [Scheduled check outcomes prompts](docs/prompts/2026-12-04-scheduled-checks.md).
+
+### 2026-12-04T18:12:00Z - rebase PR #21
+
+[Reversible dependency update prompts](docs/prompts/2026-12-04-dependency-update.md).

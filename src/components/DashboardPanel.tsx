@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Text, Badge, Surface, Button } from "@cloudflare/kumo";
+import { Text, Badge, LayerCard, Button } from "@cloudflare/kumo";
 import { z } from "zod";
 import {
   GlobeIcon,
@@ -235,30 +235,30 @@ export function DashboardPanel({
       )}
       {selected && (
         <div className="px-4 py-3 grid grid-cols-[repeat(auto-fit,minmax(5rem,1fr))] gap-2">
-          <Surface className="px-2 py-1.5 rounded-lg ring ring-kumo-line text-center">
+          <LayerCard className="overflow-visible px-2 py-1.5 rounded-lg ring ring-kumo-line text-center">
             <Text size="xs" variant="secondary">
               Uptime
             </Text>
             <Text size="sm" bold>
               {selected.uptime ?? "—"}%
             </Text>
-          </Surface>
-          <Surface className="px-2 py-1.5 rounded-lg ring ring-kumo-line text-center">
+          </LayerCard>
+          <LayerCard className="overflow-visible px-2 py-1.5 rounded-lg ring ring-kumo-line text-center">
             <Text size="xs" variant="secondary">
               Avg
             </Text>
             <Text size="sm" bold>
               {selected.avg_ms ?? "—"}ms
             </Text>
-          </Surface>
-          <Surface className="px-2 py-1.5 rounded-lg ring ring-kumo-line text-center">
+          </LayerCard>
+          <LayerCard className="overflow-visible px-2 py-1.5 rounded-lg ring ring-kumo-line text-center">
             <Text size="xs" variant="secondary">
               Checks
             </Text>
             <Text size="sm" bold>
               {selected.total_checks ?? 0}
             </Text>
-          </Surface>
+          </LayerCard>
         </div>
       )}
 
