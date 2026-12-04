@@ -156,8 +156,8 @@ export class ChatAgent extends AIChatAgent<Env> {
             "Aggregated analytics for a URL: uptime %, response time stats (min/max/avg/stddev/p95), status codes, redirect history, header changes, security audit. Optionally filter by time window.",
           inputSchema: z.object({
             url: z.string().describe("URL to analyse"),
-            since: z
-              .string()
+            since: z.iso
+              .datetime({ offset: true })
               .optional()
               .describe(
                 "ISO 8601 datetime filter (e.g. '2026-03-01T00:00:00Z'). Omit for all-time."
@@ -169,7 +169,7 @@ export class ChatAgent extends AIChatAgent<Env> {
               ? this.sql`SELECT COUNT(*) AS total, ROUND(AVG(response_time),0) AS avg_ms,
                   MIN(response_time) AS min_ms, MAX(response_time) AS max_ms, MIN(checked_at) AS first_at,
                   MAX(checked_at) AS last_at, ROUND(100.0*SUM(CASE WHEN status>=200 AND status<400 THEN 1 ELSE 0 END)/COUNT(*),2) AS uptime
-                  FROM checks WHERE url=${url} AND checked_at>=${since}`
+                  FROM checks WHERE url=${url} AND checked_at>=strftime('%Y-%m-%dT%H:%M:%fZ', ${since})`
               : this.sql`SELECT COUNT(*) AS total, ROUND(AVG(response_time),0) AS avg_ms,
                   MIN(response_time) AS min_ms, MAX(response_time) AS max_ms, MIN(checked_at) AS first_at,
                   MAX(checked_at) AS last_at, ROUND(100.0*SUM(CASE WHEN status>=200 AND status<400 THEN 1 ELSE 0 END)/COUNT(*),2) AS uptime
@@ -181,7 +181,7 @@ export class ChatAgent extends AIChatAgent<Env> {
               return { message: "No records found.", url };
             // SQLite has no built-in standard deviation, so calculate it in JS
             const timesQ = since
-              ? this.sql`SELECT response_time FROM checks WHERE url=${url} AND checked_at>=${since}`
+              ? this.sql`SELECT response_time FROM checks WHERE url=${url} AND checked_at>=strftime('%Y-%m-%dT%H:%M:%fZ', ${since})`
               : this.sql`SELECT response_time FROM checks WHERE url=${url}`;
             const times = (Array.isArray(timesQ) ? timesQ : [])
               .map((r) => r.response_time)
@@ -192,16 +192,16 @@ export class ChatAgent extends AIChatAgent<Env> {
                 ? sorted[Math.floor(sorted.length * 0.95)]
                 : null;
             const statusQ = since
-              ? this.sql`SELECT status, COUNT(*) AS count FROM checks WHERE url=${url} AND checked_at>=${since} GROUP BY status ORDER BY count DESC`
+              ? this.sql`SELECT status, COUNT(*) AS count FROM checks WHERE url=${url} AND checked_at>=strftime('%Y-%m-%dT%H:%M:%fZ', ${since}) GROUP BY status ORDER BY count DESC`
               : this.sql`SELECT status, COUNT(*) AS count FROM checks WHERE url=${url} GROUP BY status ORDER BY count DESC`;
             const redirQ = since
-              ? this.sql`SELECT DISTINCT final_url, COUNT(*) AS times FROM checks WHERE url=${url} AND redirected=1 AND checked_at>=${since} GROUP BY final_url ORDER BY times DESC`
+              ? this.sql`SELECT DISTINCT final_url, COUNT(*) AS times FROM checks WHERE url=${url} AND redirected=1 AND checked_at>=strftime('%Y-%m-%dT%H:%M:%fZ', ${since}) GROUP BY final_url ORDER BY times DESC`
               : this.sql`SELECT DISTINCT final_url, COUNT(*) AS times FROM checks WHERE url=${url} AND redirected=1 GROUP BY final_url ORDER BY times DESC`;
             const earliest = since
-              ? this.sql`SELECT headers FROM checks WHERE url=${url} AND checked_at>=${since} AND headers IS NOT NULL ORDER BY checked_at ASC LIMIT 1`
+              ? this.sql`SELECT headers FROM checks WHERE url=${url} AND checked_at>=strftime('%Y-%m-%dT%H:%M:%fZ', ${since}) AND headers IS NOT NULL ORDER BY checked_at ASC LIMIT 1`
               : this.sql`SELECT headers FROM checks WHERE url=${url} AND headers IS NOT NULL ORDER BY checked_at ASC LIMIT 1`;
             const latest = since
-              ? this.sql`SELECT headers FROM checks WHERE url=${url} AND checked_at>=${since} AND headers IS NOT NULL ORDER BY checked_at DESC, id DESC LIMIT 1`
+              ? this.sql`SELECT headers FROM checks WHERE url=${url} AND checked_at>=strftime('%Y-%m-%dT%H:%M:%fZ', ${since}) AND headers IS NOT NULL ORDER BY checked_at DESC, id DESC LIMIT 1`
               : this.sql`SELECT headers FROM checks WHERE url=${url} AND headers IS NOT NULL ORDER BY checked_at DESC, id DESC LIMIT 1`;
             const oldH = parseHeaders(
               Array.isArray(earliest) ? earliest[0]?.headers : null
@@ -252,8 +252,8 @@ export class ChatAgent extends AIChatAgent<Env> {
               .enum(["hour", "day"])
               .default("hour")
               .describe("Group by 'hour' or 'day'"),
-            since: z
-              .string()
+            since: z.iso
+              .datetime({ offset: true })
               .optional()
               .describe("ISO 8601 datetime filter. Omit for all-time.")
           }),
