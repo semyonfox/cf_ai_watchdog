@@ -22,6 +22,12 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm run check
       - run: pnpm test
+      # hooks are opt-in, so ci checks every file and that the size baseline
+      # only shrinks
+      - name: files stay under 5000 tokens
+        run: |
+          base=${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || 'HEAD~1' }}
+          node scripts/token-size.mjs --all --base "$base"
       # the internship rules require every llm prompt to be logged, so a pr
       # that changes code has to add to PROMPTS.md
       - name: prompts are logged

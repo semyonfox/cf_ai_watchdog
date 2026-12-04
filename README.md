@@ -111,8 +111,22 @@ pnpm run check    # format check + lint + typecheck
 pnpm run types    # regenerate env.d.ts from wrangler config
 pnpm run format   # auto-format with oxfmt
 pnpm run lint     # lint with oxlint
-pnpm test         # node tests: telemetry privacy and wrangler service scope
+pnpm test         # node tests: telemetry privacy, wrangler scope, file size
+pnpm check:size   # every tracked file under 5,000 tokens
 ```
+
+### File size limit
+
+`pnpm install` points git at `.githooks/`, whose pre-commit hook blocks any
+staged file over 5,000 tokens (bytes / 4). Lockfiles, generated files,
+binaries and vendored code are skipped. CI runs the same check on every file.
+
+`src/app.tsx` and `src/server.ts` were already over the limit, so
+`.token-size-baseline.json` records their size. You can edit them as long as
+they don't grow. The baseline may only shrink: CI fails if it gains a file or
+a ceiling goes up. After shrinking a file, run
+`node scripts/token-size.mjs --shrink` to lower its ceiling, and the entry
+drops out once the file is under the limit.
 
 ### Anonymous statistics
 

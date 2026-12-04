@@ -210,3 +210,15 @@ the task card (kept outside the repo, quoted here in part):
 - added `pnpm test`, a wrangler test that fails on any binding outside Workers AI, assets and the SQLite durable object, and a CI workflow running check, test and a PROMPTS.md logging check on PRs
 - fixed the oxfmt drift in wrangler.jsonc and pnpm-workspace.yaml
 - ran the ablation: full AGENTS.md scored a median 10, domain-only 9, attribution-only 8. no gap reached the pre-registered 2 points, so AGENTS.md is now just the attribution line. the one point the minimal text lost was this log, which the CI check now enforces
+
+### 2026-12-04T09:42:00Z — token size pre-commit hook
+
+**prompt (user → claude, relayed by a parent agent):**
+
+> Add a pre-commit hook that blocks staged files over 5,000 tokens, counting tokens as bytes / 4. Use the repo's existing hook mechanism, or add a versioned `.githooks/` with a one-command setup that the repo's install step runs. Check staged files only and ignore lockfiles, codegen (by path and by generated-file markers), binaries and vendored code. Name the file and its size in the error, with instructions on how to split it tailored to the file's language. List the files already over the limit, then recommend and implement a baseline allowlist that may only shrink, so editing an existing big file isn't blocked unexpectedly. Show it blocking a big file and allowing a lockfile and a normal file.
+
+**actions taken:**
+
+- added `scripts/token-size.mjs` and a `.githooks/pre-commit` that runs it on staged blobs. `pnpm install` sets `core.hooksPath` through the `prepare` script
+- `src/app.tsx` (22,640 bytes) and `src/server.ts` (21,611 bytes) were already over, so `.token-size-baseline.json` lets them be edited without growing. CI checks every tracked file and fails if the baseline gains a file or raises a ceiling
+- added `tests/tokenSize.test.mjs` covering a blocked file, an allowed lockfile, generated file and normal file, a baselined file growing, and the ratchet
