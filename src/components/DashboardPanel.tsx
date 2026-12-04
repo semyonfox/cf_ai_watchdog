@@ -39,7 +39,6 @@ interface RefreshKey {
   revision: string;
 }
 
-// agent connection from useAgent — has .call() for callable methods
 type AgentConnection = {
   call: <T = unknown>(method: string, args?: unknown[]) => Promise<T>;
 };
@@ -78,7 +77,6 @@ export function DashboardPanel({
     return () => observer.disconnect();
   }, []);
 
-  // fetch dashboard data on mount and whenever selection changes
   useEffect(() => {
     let cancelled = false;
     async function load() {
@@ -107,7 +105,6 @@ export function DashboardPanel({
     };
   }, [agent, refreshKey]);
 
-  // fetch chart data when the site or dashboard revision changes
   useEffect(() => {
     if (!selectedUrl) return;
     let cancelled = false;
@@ -150,7 +147,6 @@ export function DashboardPanel({
       aria-label="Monitoring dashboard"
       className="w-full lg:w-[380px] min-w-0 shrink-0 lg:border-l border-kumo-line bg-kumo-base flex flex-col overflow-y-auto"
     >
-      {/* header */}
       <div className="px-4 py-3 border-b border-kumo-line">
         <div className="flex items-center gap-2 justify-between">
           <ChartLineUpIcon size={16} className="text-kumo-inactive" />
@@ -193,7 +189,6 @@ export function DashboardPanel({
         </Button>
       )}
 
-      {/* chart section */}
       <div className="px-4 pt-4 pb-2">
         <div className="mb-2">
           <Text size="xs" variant="secondary" bold as="h3">
@@ -224,7 +219,6 @@ export function DashboardPanel({
         Statistics use all recorded checks.
       </p>
 
-      {/* quick stats */}
       {selected && (
         <p className="px-4 pt-3 text-xs text-kumo-secondary [overflow-wrap:anywhere]">
           Last check:{" "}
@@ -262,7 +256,6 @@ export function DashboardPanel({
         </div>
       )}
 
-      {/* monitored sites */}
       <div className="px-4 py-3 border-t border-kumo-line">
         <div className="flex items-center gap-2 mb-2">
           <GlobeIcon size={14} className="text-kumo-inactive" />
@@ -304,7 +297,6 @@ export function DashboardPanel({
         )}
       </div>
 
-      {/* scheduled tasks */}
       <div className="px-4 py-3 border-t border-kumo-line">
         <div className="flex items-center gap-2 mb-2">
           <ClockCountdownIcon size={14} className="text-kumo-inactive" />

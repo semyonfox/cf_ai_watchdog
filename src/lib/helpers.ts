@@ -1,11 +1,5 @@
-// shared analysis utilities for the watchdog agent
 import type { ModelMessage } from "ai";
 
-/**
- * AI SDK workaround: the downloadAssets step runs new URL(data) on file
- * parts. data URIs parse as valid URLs causing failed HTTP fetches.
- * decode to Uint8Array so the SDK treats them as inline data.
- */
 export function inlineDataUrls(messages: ModelMessage[]): ModelMessage[] {
   return messages.map((msg) => {
     if (msg.role !== "user" || typeof msg.content === "string") return msg;
@@ -22,7 +16,6 @@ export function inlineDataUrls(messages: ModelMessage[]): ModelMessage[] {
   });
 }
 
-/** population standard deviation, rounded to 2 decimal places */
 export function stddev(values: number[]): number {
   if (values.length === 0) return 0;
   const avg = values.reduce((a, b) => a + b, 0) / values.length;
@@ -31,7 +24,6 @@ export function stddev(values: number[]): number {
   return Math.round(Math.sqrt(variance) * 100) / 100;
 }
 
-/** safely parse a JSON headers string into a key-value Record */
 export function parseHeaders(raw: unknown): Record<string, string> {
   if (typeof raw === "object" && raw !== null)
     return raw as Record<string, string>;
@@ -43,7 +35,6 @@ export function parseHeaders(raw: unknown): Record<string, string> {
   }
 }
 
-/** diff two header objects → added, removed, and changed keys */
 export function diffHeaders(
   older: Record<string, string>,
   newer: Record<string, string>
@@ -63,7 +54,6 @@ export function diffHeaders(
   return { added, removed, changed };
 }
 
-/** check which well-known security headers are present/missing */
 export function auditSecurityHeaders(headers: Record<string, string>) {
   const present: Record<string, string> = {};
   const missing: string[] = [];
