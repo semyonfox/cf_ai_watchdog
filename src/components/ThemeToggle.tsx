@@ -13,6 +13,7 @@ export function ThemeToggle() {
     const mode = next ? "dark" : "light";
     document.documentElement.setAttribute("data-mode", mode);
     document.documentElement.style.colorScheme = mode;
+    // apply the theme even when browser storage is blocked
     try {
       localStorage.setItem("theme", mode);
     } catch {}

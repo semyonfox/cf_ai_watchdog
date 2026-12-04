@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { scheduleCheck, cancelCheck } from "../src/lib/schedule.ts";
 
+// Agent.schedule() treats every string as cron, including date strings
 function store({ known = [] } = {}) {
   const calls = [];
   return {

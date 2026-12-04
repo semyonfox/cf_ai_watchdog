@@ -241,3 +241,9 @@ the task card (kept outside the repo, quoted here in part):
 > the same PR as added comments. Exempt directives, licence headers, shebangs,
 > ADR pointers, generated and vendored code, fixtures and migrations. Add the
 > repeatable delete-comment skill. Open a PR and check CI.
+
+### 2026-12-04T19:44:06Z - restore security comments from PR #33
+
+> Review every comment removed by PR #33. Restore the security, privacy and
+> reliability decisions that still apply and update the comment baseline.
+> Run `pnpm run check` with reduced priority, open a PR and verify CI.

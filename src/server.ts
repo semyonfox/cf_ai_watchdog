@@ -38,6 +38,7 @@ export class ChatAgent extends AIChatAgent<Env> {
   // ADR-0001
   private async fetchAndLog(url: string) {
     const checkedAt = new Date().toISOString();
+    // invalid input does not count as downtime
     if (!isHttpUrl(url)) {
       const error = "not a valid http or https URL";
       this.broadcast(
@@ -61,6 +62,7 @@ export class ChatAgent extends AIChatAgent<Env> {
         error instanceof Error && error.name === "TimeoutError"
           ? `timed out after ${CHECK_TIMEOUT_MS}ms`
           : String(error);
+      // record unreachable sites with a null status so uptime includes these failures
       this.sql`INSERT INTO checks (url, status, response_time, headers, redirected, final_url, checked_at)
         VALUES (${url}, ${null}, ${null}, ${null}, ${0}, ${null}, ${checkedAt})`;
       this.broadcast(
@@ -162,6 +164,7 @@ export class ChatAgent extends AIChatAgent<Env> {
               )
           }),
           execute: async ({ url, since }) => {
+            // keep the optional clause in separate templates so interpolations stay bound values
             const agg = since
               ? this.sql`SELECT COUNT(*) AS total, ROUND(AVG(response_time),0) AS avg_ms,
                   MIN(response_time) AS min_ms, MAX(response_time) AS max_ms, MIN(checked_at) AS first_at,
@@ -232,6 +235,7 @@ export class ChatAgent extends AIChatAgent<Env> {
               ),
               redirects:
                 Array.isArray(redirQ) && redirQ.length > 0 ? redirQ : null,
+              // leave header results unknown when every check failed to avoid false regressions
               headerChanges: hasHeaders ? diffHeaders(oldH, newH) : null,
               currentSecurityHeaders: hasHeaders
                 ? auditSecurityHeaders(newH)
