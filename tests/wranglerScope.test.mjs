@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { experimental_readRawConfig } from "wrangler";
 
 // ADR-0002
+// verify that any new binding or service fits the submission scope before allowing its key
 const allowedKeys = new Set([
   "$schema",
   "name",

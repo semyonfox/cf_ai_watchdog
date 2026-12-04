@@ -59,7 +59,8 @@ export function createAnonymousTelemetry(
     name: CountName | ErrorName,
     route: Route
   ) {
-    // reporting must stay optional even when the browser privacy API throws
+    // optional reporting must never interrupt the app
+    // drop the event if the browser privacy settings cannot be read
     try {
       if (!configured || disabled || inFlight || environment.privacyBlocked())
         return;
@@ -105,6 +106,7 @@ export function createAnonymousTelemetry(
       sent++;
       recent.push(now);
       if (kind === "error") errors.set(key, now);
+      // drop failed reports without a retry or persistent queue
       try {
         Promise.resolve(
           environment.fetch(config.endpoint, {

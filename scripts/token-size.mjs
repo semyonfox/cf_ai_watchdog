@@ -181,6 +181,7 @@ function ratchet(baseline, baseRef) {
   try {
     text = git("show", `${baseRef}:${BASELINE}`).toString("utf8");
   } catch {
+    // the PR that introduces the baseline has nothing to compare against
     return [];
   }
   const before = readBaseline(text);

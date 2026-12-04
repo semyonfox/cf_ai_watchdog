@@ -8,8 +8,10 @@ minimumReleaseAgeExclude:
   - ai@7.0.76
   - "@cloudflare/vite-plugin@1.65.0"
 overrides:
+  # agents 0.21 pins older MCP releases, so override all three to get security fixes
   "@modelcontextprotocol/sdk": 1.32.1
   "@modelcontextprotocol/client": 2.3.1
   "@modelcontextprotocol/server": 2.3.1
+  # keep transitive tinypool and undici versions above the affected ranges
   "tinypool@<2.2.0": 2.2.0
   "undici@>=7.0.0 <7.30.1": 7.30.1
