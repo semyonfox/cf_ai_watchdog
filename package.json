@@ -32,7 +32,6 @@
     "@phosphor-icons/react": "^2.1.10",
     "agents": "^0.21.0",
     "ai": "^7.0.187",
-    "drizzle-orm": "0.45.4",
     "echarts": "^6.1.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

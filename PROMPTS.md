@@ -250,6 +250,10 @@ the task card (kept outside the repo, quoted here in part):
 
 ### 2026-12-04T21:47:00Z - library assessment
 
-> Follow Batch 2 P4 for cf_ai_watchdog. Research one library, implement and
-> verify a proof of concept, and grade it. Keep the assessment in the draft PR
-> and scratch folder. Do not deploy or touch the live Cloudflare account.
+> Assess one library for P4 in a verified draft PR. Keep the assessment in
+> the PR and scratch folder. Do not deploy.
+
+### 2026-12-04T21:58:00Z - analytics cutoff
+
+> Drop Drizzle. Keep only the SQLite fix and regression. Rebase and verify
+> the draft PR.
