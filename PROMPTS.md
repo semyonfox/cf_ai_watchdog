@@ -248,12 +248,14 @@ the task card (kept outside the repo, quoted here in part):
 > reliability decisions that still apply and update the comment baseline.
 > Run `pnpm run check` with reduced priority, open a PR and verify CI.
 
-### 2026-12-04T21:47:00Z - library assessment
+### 2026-12-04T21:47:00Z
 
-> Assess one library for P4 in a verified draft PR. Keep the assessment in
-> the PR and scratch folder. Do not deploy.
+> Assess one library in a verified draft PR. Do not deploy.
 
-### 2026-12-04T21:58:00Z - analytics cutoff
+### 2026-12-04T21:58:00Z
 
-> Drop Drizzle. Keep only the SQLite fix and regression. Rebase and verify
-> the draft PR.
+> Drop Drizzle. Keep the SQLite fix and regression.
+
+### 2026-12-04T22:02:00Z
+
+> Validate optional since dates with offsets in both tools. Verify and push.

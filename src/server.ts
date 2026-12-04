@@ -156,8 +156,8 @@ export class ChatAgent extends AIChatAgent<Env> {
             "Aggregated analytics for a URL: uptime %, response time stats (min/max/avg/stddev/p95), status codes, redirect history, header changes, security audit. Optionally filter by time window.",
           inputSchema: z.object({
             url: z.string().describe("URL to analyse"),
-            since: z
-              .string()
+            since: z.iso
+              .datetime({ offset: true })
               .optional()
               .describe(
                 "ISO 8601 datetime filter (e.g. '2026-03-01T00:00:00Z'). Omit for all-time."
@@ -252,8 +252,8 @@ export class ChatAgent extends AIChatAgent<Env> {
               .enum(["hour", "day"])
               .default("hour")
               .describe("Group by 'hour' or 'day'"),
-            since: z
-              .string()
+            since: z.iso
+              .datetime({ offset: true })
               .optional()
               .describe("ISO 8601 datetime filter. Omit for all-time.")
           }),
