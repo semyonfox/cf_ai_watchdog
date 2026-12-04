@@ -7,7 +7,9 @@ import {
   convertToModelMessages,
   pruneMessages,
   tool,
-  stepCountIs
+  stepCountIs,
+  toUIMessageStream,
+  createUIMessageStreamResponse
 } from "ai";
 import { z } from "zod";
 import {
@@ -64,8 +66,7 @@ export class ChatAgent extends AIChatAgent<Env> {
         error instanceof Error && error.name === "TimeoutError"
           ? `timed out after ${CHECK_TIMEOUT_MS}ms`
           : String(error);
-      this
-        .sql`INSERT INTO checks (url, status, response_time, headers, redirected, final_url, checked_at)
+      this.sql`INSERT INTO checks (url, status, response_time, headers, redirected, final_url, checked_at)
         VALUES (${url}, ${null}, ${null}, ${null}, ${0}, ${null}, ${checkedAt})`;
       this.broadcast(
         JSON.stringify({
@@ -80,8 +81,7 @@ export class ChatAgent extends AIChatAgent<Env> {
     const responseTime = Date.now() - start;
     const headers = Object.fromEntries(response.headers.entries());
     const redirected = response.redirected ? 1 : 0;
-    this
-      .sql`INSERT INTO checks (url, status, response_time, headers, redirected, final_url, checked_at)
+    this.sql`INSERT INTO checks (url, status, response_time, headers, redirected, final_url, checked_at)
       VALUES (${url}, ${response.status}, ${responseTime}, ${JSON.stringify(headers)}, ${redirected}, ${response.url}, ${checkedAt})`;
     this.broadcast(
       JSON.stringify({
@@ -113,7 +113,7 @@ export class ChatAgent extends AIChatAgent<Env> {
       model: workersai("@cf/moonshotai/kimi-k2.5", {
         sessionAffinity: this.sessionAffinity
       }),
-      system: `You are a cybersecurity analyst, you must check the details of a website to identify issues, flaws and bad practices. Suggest ways to improve the website security and performance, and recommend Cloudflare services as a way to mitigate these issues.
+      instructions: `You are a cybersecurity analyst, you must check the details of a website to identify issues, flaws and bad practices. Suggest ways to improve the website security and performance, and recommend Cloudflare services as a way to mitigate these issues.
       ${getSchedulePrompt({ date: new Date() })}
       If the user asks to schedule a task, use the schedule tool to schedule the task.
       When presenting analytics, give clear summaries with percentages and trends. Flag any concerning patterns like rising response times, high stddev, frequent non-200 statuses, or security header regressions.`,
@@ -150,8 +150,7 @@ export class ChatAgent extends AIChatAgent<Env> {
           }),
           execute: async ({ url, limit }) => {
             // id and redirected omitted — id is internal, final_url reveals redirects
-            const rows = this
-              .sql`SELECT url, status, response_time, final_url, checked_at
+            const rows = this.sql`SELECT url, status, response_time, final_url, checked_at
               FROM checks WHERE url = ${url} ORDER BY checked_at DESC LIMIT ${limit}`;
             const arr = Array.isArray(rows) ? rows : [];
             if (arr.length === 0) return { message: "No records found.", url };
@@ -177,13 +176,11 @@ export class ChatAgent extends AIChatAgent<Env> {
           execute: async ({ url, since }) => {
             // core aggregates
             const agg = since
-              ? this
-                  .sql`SELECT COUNT(*) AS total, ROUND(AVG(response_time),0) AS avg_ms,
+              ? this.sql`SELECT COUNT(*) AS total, ROUND(AVG(response_time),0) AS avg_ms,
                   MIN(response_time) AS min_ms, MAX(response_time) AS max_ms, MIN(checked_at) AS first_at,
                   MAX(checked_at) AS last_at, ROUND(100.0*SUM(CASE WHEN status>=200 AND status<400 THEN 1 ELSE 0 END)/COUNT(*),2) AS uptime
                   FROM checks WHERE url=${url} AND checked_at>=${since}`
-              : this
-                  .sql`SELECT COUNT(*) AS total, ROUND(AVG(response_time),0) AS avg_ms,
+              : this.sql`SELECT COUNT(*) AS total, ROUND(AVG(response_time),0) AS avg_ms,
                   MIN(response_time) AS min_ms, MAX(response_time) AS max_ms, MIN(checked_at) AS first_at,
                   MAX(checked_at) AS last_at, ROUND(100.0*SUM(CASE WHEN status>=200 AND status<400 THEN 1 ELSE 0 END)/COUNT(*),2) AS uptime
                   FROM checks WHERE url=${url}`;
@@ -194,8 +191,7 @@ export class ChatAgent extends AIChatAgent<Env> {
               return { message: "No records found.", url };
             // stddev + p95 (SQLite has no built-in stddev, so we compute in JS)
             const timesQ = since
-              ? this
-                  .sql`SELECT response_time FROM checks WHERE url=${url} AND checked_at>=${since}`
+              ? this.sql`SELECT response_time FROM checks WHERE url=${url} AND checked_at>=${since}`
               : this.sql`SELECT response_time FROM checks WHERE url=${url}`;
             const times = (Array.isArray(timesQ) ? timesQ : [])
               .map((r) => r.response_time)
@@ -207,27 +203,19 @@ export class ChatAgent extends AIChatAgent<Env> {
                 : null;
             // status code breakdown
             const statusQ = since
-              ? this
-                  .sql`SELECT status, COUNT(*) AS count FROM checks WHERE url=${url} AND checked_at>=${since} GROUP BY status ORDER BY count DESC`
-              : this
-                  .sql`SELECT status, COUNT(*) AS count FROM checks WHERE url=${url} GROUP BY status ORDER BY count DESC`;
+              ? this.sql`SELECT status, COUNT(*) AS count FROM checks WHERE url=${url} AND checked_at>=${since} GROUP BY status ORDER BY count DESC`
+              : this.sql`SELECT status, COUNT(*) AS count FROM checks WHERE url=${url} GROUP BY status ORDER BY count DESC`;
             // redirect destinations
             const redirQ = since
-              ? this
-                  .sql`SELECT DISTINCT final_url, COUNT(*) AS times FROM checks WHERE url=${url} AND redirected=1 AND checked_at>=${since} GROUP BY final_url ORDER BY times DESC`
-              : this
-                  .sql`SELECT DISTINCT final_url, COUNT(*) AS times FROM checks WHERE url=${url} AND redirected=1 GROUP BY final_url ORDER BY times DESC`;
+              ? this.sql`SELECT DISTINCT final_url, COUNT(*) AS times FROM checks WHERE url=${url} AND redirected=1 AND checked_at>=${since} GROUP BY final_url ORDER BY times DESC`
+              : this.sql`SELECT DISTINCT final_url, COUNT(*) AS times FROM checks WHERE url=${url} AND redirected=1 GROUP BY final_url ORDER BY times DESC`;
             // header diff: earliest vs latest check
             const earliest = since
-              ? this
-                  .sql`SELECT headers FROM checks WHERE url=${url} AND checked_at>=${since} AND headers IS NOT NULL ORDER BY checked_at ASC LIMIT 1`
-              : this
-                  .sql`SELECT headers FROM checks WHERE url=${url} AND headers IS NOT NULL ORDER BY checked_at ASC LIMIT 1`;
+              ? this.sql`SELECT headers FROM checks WHERE url=${url} AND checked_at>=${since} AND headers IS NOT NULL ORDER BY checked_at ASC LIMIT 1`
+              : this.sql`SELECT headers FROM checks WHERE url=${url} AND headers IS NOT NULL ORDER BY checked_at ASC LIMIT 1`;
             const latest = since
-              ? this
-                  .sql`SELECT headers FROM checks WHERE url=${url} AND checked_at>=${since} AND headers IS NOT NULL ORDER BY checked_at DESC, id DESC LIMIT 1`
-              : this
-                  .sql`SELECT headers FROM checks WHERE url=${url} AND headers IS NOT NULL ORDER BY checked_at DESC, id DESC LIMIT 1`;
+              ? this.sql`SELECT headers FROM checks WHERE url=${url} AND checked_at>=${since} AND headers IS NOT NULL ORDER BY checked_at DESC, id DESC LIMIT 1`
+              : this.sql`SELECT headers FROM checks WHERE url=${url} AND headers IS NOT NULL ORDER BY checked_at DESC, id DESC LIMIT 1`;
             const oldH = parseHeaders(
               Array.isArray(earliest) ? earliest[0]?.headers : null
             );
@@ -286,11 +274,9 @@ export class ChatAgent extends AIChatAgent<Env> {
           execute: async ({ url, groupBy, since }) => {
             const fmt = groupBy === "hour" ? "%Y-%m-%dT%H:00" : "%Y-%m-%d";
             const rows = since
-              ? this
-                  .sql`SELECT strftime(${fmt}, checked_at) AS period, response_time
+              ? this.sql`SELECT strftime(${fmt}, checked_at) AS period, response_time
                   FROM checks WHERE url=${url} AND response_time IS NOT NULL AND checked_at>=${since} ORDER BY checked_at ASC`
-              : this
-                  .sql`SELECT strftime(${fmt}, checked_at) AS period, response_time
+              : this.sql`SELECT strftime(${fmt}, checked_at) AS period, response_time
                   FROM checks WHERE url=${url} AND response_time IS NOT NULL ORDER BY checked_at ASC`;
             const arr = Array.isArray(rows) ? rows : [];
             if (arr.length === 0)
@@ -321,8 +307,7 @@ export class ChatAgent extends AIChatAgent<Env> {
             "List all checked URLs with total checks, last check time, and redirect count.",
           inputSchema: z.object({}),
           execute: async () => {
-            const rows = this
-              .sql`SELECT url, COUNT(*) AS total_checks, MAX(checked_at) AS last_checked,
+            const rows = this.sql`SELECT url, COUNT(*) AS total_checks, MAX(checked_at) AS last_checked,
               SUM(CASE WHEN redirected=1 THEN 1 ELSE 0 END) AS redirect_count
               FROM checks GROUP BY url ORDER BY last_checked DESC`;
             const arr = Array.isArray(rows) ? rows : [];
@@ -395,7 +380,7 @@ export class ChatAgent extends AIChatAgent<Env> {
                     : null;
             if (!input) return "Invalid schedule type";
             try {
-              this.schedule(input, "executeTask", url);
+              await this.schedule(input, "executeTask", url);
               return `Monitoring scheduled for ${url}: "${description}" (${when.type}: ${input})`;
             } catch (error) {
               return `Error scheduling task: ${error}`;
@@ -417,8 +402,10 @@ export class ChatAgent extends AIChatAgent<Env> {
           }),
           execute: async ({ taskId }) => {
             try {
-              this.cancelSchedule(taskId);
-              return `Task ${taskId} cancelled.`;
+              const cancelled = await this.cancelSchedule(taskId);
+              return cancelled
+                ? `Task ${taskId} cancelled.`
+                : `No scheduled task with ID ${taskId}.`;
             } catch (error) {
               return `Error cancelling task: ${error}`;
             }
@@ -428,7 +415,9 @@ export class ChatAgent extends AIChatAgent<Env> {
       stopWhen: stepCountIs(5), // cap multi-step tool calling at 5 rounds
       abortSignal: options?.abortSignal
     });
-    return result.toUIMessageStreamResponse();
+    return createUIMessageStreamResponse({
+      stream: toUIMessageStream({ stream: result.stream })
+    });
   }
 
   // dashboard data for the sidebar — sites list + scheduled tasks

@@ -1,6 +1,6 @@
 import { isToolUIPart, getToolName } from "ai";
 import type { UIMessage } from "ai";
-import { Button, Badge, Surface, Text } from "@cloudflare/kumo";
+import { Button, Badge, LayerCard, Text } from "@cloudflare/kumo";
 import { GearIcon, CheckCircleIcon, XCircleIcon } from "@phosphor-icons/react";
 import { useId, useRef } from "react";
 
@@ -73,8 +73,8 @@ export function ToolPartView({
 
   return (
     <div className="flex justify-start min-w-0">
-      <Surface
-        className={`min-w-0 w-full max-w-[95%] sm:max-w-[85%] px-4 py-3 rounded-xl ring ${needsApproval ? "ring-2 ring-kumo-warning" : "ring-kumo-line"}`}
+      <LayerCard
+        className={`overflow-visible min-w-0 w-full max-w-[95%] sm:max-w-[85%] px-4 py-3 rounded-xl ring ${needsApproval ? "ring-2 ring-kumo-warning" : "ring-kumo-line"}`}
       >
         <output
           ref={statusRef}
@@ -164,7 +164,7 @@ export function ToolPartView({
             </div>
           </div>
         )}
-      </Surface>
+      </LayerCard>
     </div>
   );
 }

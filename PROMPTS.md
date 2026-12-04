@@ -210,3 +210,19 @@ the task card (kept outside the repo, quoted here in part):
 - added `pnpm test`, a wrangler test that fails on any binding outside Workers AI, assets and the SQLite durable object, and a CI workflow running check, test and a PROMPTS.md logging check on PRs
 - fixed the oxfmt drift in wrangler.jsonc and pnpm-workspace.yaml
 - ran the ablation: full AGENTS.md scored a median 10, domain-only 9, attribution-only 8. no gap reached the pre-registered 2 points, so AGENTS.md is now just the attribution line. the one point the minimal text lost was this log, which the CI check now enforces
+
+### 2026-12-04T09:40:00Z - take over the dependency update and split it at the storage migration
+
+**prompt (lead agent → claude):**
+
+> Your brief is batch2-brief.md. Read it and follow it exactly. PROMPT=P5 (with P6). REPO=semyonfox/cf_ai_watchdog, PATH=/home/semyon/code/owned/tools/cf_ai_watchdog. PRs: #21 "update dependencies to latest" (+1286/-1823), #27, the dependabot cross-spawn bump. If #21 makes it redundant, say so. Note: merging to master deploys to Cloudflare, so never merge, and never run wrangler deploy.
+
+the brief (kept outside the repo, quoted here in part):
+
+> For each PR named in your launch message: check out its branch and bring it up to date with the base. Fix it properly, and push to the PR branch. Babysit it through CI and the automated reviewers [...] If a PR is a one-way door, split it into a reversible PR (a two-way door) and a stacked follow-up that goes through the one-way door.
+
+**actions taken:**
+
+- rebuilt #21 on master, since master had rewritten the files it touched
+- found that agents 0.34 and @cloudflare/ai-chat 0.12 move the scheduled tasks and chat history into new tables on first boot and drop the old ones, so a rollback would lose both. #21 now keeps agents 0.21 and ai-chat 0.10, and the move to 0.34 is a stacked follow-up
+- the schedule and cancel tools never awaited their promises, so cancelling an unknown task still said it was cancelled
