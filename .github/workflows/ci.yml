@@ -10,6 +10,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: pnpm/action-setup@v4
         with:
           version: 12.15.0
@@ -20,3 +22,15 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm run check
       - run: pnpm test
+      # the internship rules require every llm prompt to be logged, so a pr
+      # that changes code has to add to PROMPTS.md
+      - name: prompts are logged
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: origin/${{ github.base_ref }}
+        run: |
+          changed=$(git diff --name-only "$BASE"...HEAD)
+          if grep -qE '^(src|tests)/' <<<"$changed" && ! grep -qx PROMPTS.md <<<"$changed"; then
+            echo "::error::code changed but PROMPTS.md did not. log every prompt you sent to an llm with a timestamp"
+            exit 1
+          fi
