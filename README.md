@@ -111,7 +111,7 @@ pnpm run check    # format check + lint + typecheck
 pnpm run types    # regenerate env.d.ts from wrangler config
 pnpm run format   # auto-format with oxfmt
 pnpm run lint     # lint with oxlint
-node --test tests/anonymousTelemetry.test.mjs   # privacy regressions
+pnpm test         # node tests: telemetry privacy and wrangler service scope
 ```
 
 ### Anonymous statistics
@@ -142,6 +142,7 @@ src/
     ToolPartView.tsx     tool call status cards (running, done, failed, approval)
 tests/
   anonymousTelemetry.test.mjs  privacy regressions for the stats client
+  wranglerScope.test.mjs       keeps wrangler to the in-scope cloudflare services
 docs/
   privacy.md             what anonymous stats would send
 ```

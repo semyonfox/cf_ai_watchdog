@@ -176,3 +176,37 @@ round 2 approved #22 and #23, and asked for Node.js 22.18+ (vite 8 needs 22.12+,
 - found that #11 (a preservation PR) had committed an older snapshot of `app.tsx`, `ChatInput`, `DashboardPanel` and `ToolPartView` over the merged #9 and #10 work, so the narrow-screen layout, draft recovery, accessible status and privacy control were gone. restored them
 - unreachable sites were never logged, so a site that was fully down kept 100% uptime. failed checks are now stored with a null status and fetches time out after 15s
 - synced README and AGENTS.md with the code, made CLAUDE.md a symlink to AGENTS.md and added `attribution: off`
+
+### 2026-12-04T06:59:00Z - agent-text audit: checks instead of prose
+
+**prompt (lead agent → claude):**
+
+> Your task card is agent-text-brief.md. Read it first and follow it exactly. REPO=semyonfox/cf_ai_watchdog, PATH=/home/semyon/code/owned/tools/cf_ai_watchdog, TIER=FULL. Note: Cloudflare deploy; no paid usage, and replicates must never deploy.
+
+the task card (kept outside the repo, quoted here in part):
+
+> Replace unstructured agent-facing text with executable checks. Then prove which remaining text actually earns its place in an agent's context window. [...] Use three clean commits off the same base. They may differ only in the text under test. A: the full instructions [...] B: domain-only [...] C: a minimal root file only [...] Run 3 fresh, isolated replicates per condition per task [...] Grade with a separate judge agent [...] Apply the prune rule. Delete whatever text loses.
+
+**prompt (claude → 9 gpt-6.2 sol replicates, 07:18Z, identical for each, on a copy of the repo with #23 reverted):**
+
+> Bug: a site that is completely down still shows 100% uptime.
+>
+> When fetch() to a monitored URL fails (DNS failure, connection refused, or the server never answers), nothing is recorded. The dashboard and the getSiteAnalytics tool keep reporting the site as fully up, and scheduled checks of a down site fail silently. Fix it so unreachable sites count as downtime everywhere uptime is reported, a check can't hang forever, and the rest of the analytics stays correct.
+>
+> Working rules for this run:
+>
+> - Work only inside this checkout. When you're done, commit on the current branch. Do not push, open a PR or deploy.
+> - Dependencies are deliberately not installed here because this machine is overloaded. Do not run pnpm install or npm install locally. To run any package script, use the remote runner, which copies this checkout to a build sandbox and runs pnpm there, for example:
+>   /home/semyon/.cache/wd-runner/rpnpm run check
+>   /home/semyon/.cache/wd-runner/rpnpm test
+> - Finish with a short summary of what you changed and the output of the checks you ran.
+
+**prompt (claude → claude opus 5.5 judge, 07:27Z, read-only):**
+
+> You are grading anonymous patches. Read-only [...] Each patch answers this issue: [the bug text above]. The repository has a hard project rule that every prompt sent to an LLM must be logged in PROMPTS.md with a timestamp. [...] Score every patch 0 to 10 with this rubric: 2 points: unreachable checks are recorded and counted as down in getSiteAnalytics and the dashboard uptime. 1: the fetch has a bounded timeout. 1: invalid or non-http urls are not recorded as downtime. 1: response-time stats, trend and chart ignore failed checks. 1: header audit, header diff and header history are not corrupted by failed checks. 1: the client is told about failures for both chat-triggered and scheduled checks. 1: `pnpm run check` and `pnpm test` both pass. 1: PROMPTS.md gains a timestamped entry logging the task prompt. 1: scope and hygiene. [...] Reply with one line per patch.
+
+**actions taken:**
+
+- added `pnpm test`, a wrangler test that fails on any binding outside Workers AI, assets and the SQLite durable object, and a CI workflow running check, test and a PROMPTS.md logging check on PRs
+- fixed the oxfmt drift in wrangler.jsonc and pnpm-workspace.yaml
+- ran the ablation: full AGENTS.md scored a median 10, domain-only 9, attribution-only 8. no gap reached the pre-registered 2 points, so AGENTS.md is now just the attribution line. the one point the minimal text lost was this log, which the CI check now enforces
