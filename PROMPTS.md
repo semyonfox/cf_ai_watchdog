@@ -230,3 +230,14 @@ the task card (kept outside the repo, quoted here in part):
 ### 2026-12-04T18:12:00Z - rebase PR #21
 
 [Reversible dependency update prompts](docs/prompts/2026-12-04-dependency-update.md).
+
+### 2026-12-04T19:33:59Z - comment audit
+
+> Read the Batch 2 brief and follow P2, including the amendment, for
+> `semyonfox/cf_ai_watchdog`. Audit code comments, remove tautologies and stale
+> notes, and file issues for the workarounds. Keep short local decisions inline
+> and record longer or cross-file decisions in ADRs. Add a per-file comment
+> baseline to lint. Lower it when comments are removed and require increases in
+> the same PR as added comments. Exempt directives, licence headers, shebangs,
+> ADR pointers, generated and vendored code, fixtures and migrations. Add the
+> repeatable delete-comment skill. Open a PR and check CI.

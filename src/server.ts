@@ -28,7 +28,6 @@ function isHttpUrl(url: string) {
 }
 
 export class ChatAgent extends AIChatAgent<Env> {
-  // called once when the DO is first created — sets up the checks table
   onStart() {
     this.sql`CREATE TABLE IF NOT EXISTS checks (
       id INTEGER PRIMARY KEY AUTOINCREMENT, url TEXT NOT NULL,
@@ -36,12 +35,9 @@ export class ChatAgent extends AIChatAgent<Env> {
       redirected INTEGER DEFAULT 0, final_url TEXT, checked_at TEXT NOT NULL)`;
   }
 
-  // fetch a URL, measure timing, collect headers, and log to SQLite.
-  // unreachable sites (dns failure, refused, timeout) are logged with a null
-  // status so they count as downtime instead of vanishing from history
+  // ADR-0001
   private async fetchAndLog(url: string) {
     const checkedAt = new Date().toISOString();
-    // bad input isn't downtime, so it's reported without writing a row
     if (!isHttpUrl(url)) {
       const error = "not a valid http or https URL";
       this.broadcast(
@@ -105,7 +101,6 @@ export class ChatAgent extends AIChatAgent<Env> {
     };
   }
 
-  // main chat handler — streams LLM responses with tool access back to the client
   async onChatMessage(_onFinish: unknown, options?: OnChatMessageOptions) {
     const workersai = createWorkersAI({ binding: this.env.AI });
     const result = streamText({
@@ -122,7 +117,6 @@ export class ChatAgent extends AIChatAgent<Env> {
         toolCalls: "before-last-2-messages"
       }),
       tools: {
-        // ── live check ────────────────────────────────────────────
         checkSite: tool({
           description:
             "Check a website's health, response time, and security headers. Logs the result to history.",
@@ -133,7 +127,6 @@ export class ChatAgent extends AIChatAgent<Env> {
           }),
           execute: async ({ url }) => this.fetchAndLog(url)
         }),
-        // ── raw history ───────────────────────────────────────────
         getCheckHistory: tool({
           description:
             "Get raw check history for a URL. Returns individual records ordered most recent first.",
@@ -148,7 +141,7 @@ export class ChatAgent extends AIChatAgent<Env> {
               .describe("Max records to return (default 25)")
           }),
           execute: async ({ url, limit }) => {
-            // id and redirected omitted — id is internal, final_url reveals redirects
+            // keep storage IDs private and expose the redirect destination
             const rows = this.sql`SELECT url, status, response_time, final_url, checked_at
               FROM checks WHERE url = ${url} ORDER BY checked_at DESC LIMIT ${limit}`;
             const arr = Array.isArray(rows) ? rows : [];
@@ -156,10 +149,6 @@ export class ChatAgent extends AIChatAgent<Env> {
             return { url, count: arr.length, records: arr };
           }
         }),
-        // ── full analytics ────────────────────────────────────────
-        // note: this.sql is a tagged template — the number of interpolated
-        // values is fixed at parse time, so we can't dynamically add a
-        // WHERE clause. each `since` branch needs its own template call.
         getSiteAnalytics: tool({
           description:
             "Aggregated analytics for a URL: uptime %, response time stats (min/max/avg/stddev/p95), status codes, redirect history, header changes, security audit. Optionally filter by time window.",
@@ -173,7 +162,6 @@ export class ChatAgent extends AIChatAgent<Env> {
               )
           }),
           execute: async ({ url, since }) => {
-            // core aggregates
             const agg = since
               ? this.sql`SELECT COUNT(*) AS total, ROUND(AVG(response_time),0) AS avg_ms,
                   MIN(response_time) AS min_ms, MAX(response_time) AS max_ms, MIN(checked_at) AS first_at,
@@ -188,7 +176,7 @@ export class ChatAgent extends AIChatAgent<Env> {
               | undefined;
             if (!core || core.total === 0)
               return { message: "No records found.", url };
-            // stddev + p95 (SQLite has no built-in stddev, so we compute in JS)
+            // SQLite has no built-in standard deviation, so calculate it in JS
             const timesQ = since
               ? this.sql`SELECT response_time FROM checks WHERE url=${url} AND checked_at>=${since}`
               : this.sql`SELECT response_time FROM checks WHERE url=${url}`;
@@ -200,15 +188,12 @@ export class ChatAgent extends AIChatAgent<Env> {
               sorted.length > 0
                 ? sorted[Math.floor(sorted.length * 0.95)]
                 : null;
-            // status code breakdown
             const statusQ = since
               ? this.sql`SELECT status, COUNT(*) AS count FROM checks WHERE url=${url} AND checked_at>=${since} GROUP BY status ORDER BY count DESC`
               : this.sql`SELECT status, COUNT(*) AS count FROM checks WHERE url=${url} GROUP BY status ORDER BY count DESC`;
-            // redirect destinations
             const redirQ = since
               ? this.sql`SELECT DISTINCT final_url, COUNT(*) AS times FROM checks WHERE url=${url} AND redirected=1 AND checked_at>=${since} GROUP BY final_url ORDER BY times DESC`
               : this.sql`SELECT DISTINCT final_url, COUNT(*) AS times FROM checks WHERE url=${url} AND redirected=1 GROUP BY final_url ORDER BY times DESC`;
-            // header diff: earliest vs latest check
             const earliest = since
               ? this.sql`SELECT headers FROM checks WHERE url=${url} AND checked_at>=${since} AND headers IS NOT NULL ORDER BY checked_at ASC LIMIT 1`
               : this.sql`SELECT headers FROM checks WHERE url=${url} AND headers IS NOT NULL ORDER BY checked_at ASC LIMIT 1`;
@@ -247,7 +232,6 @@ export class ChatAgent extends AIChatAgent<Env> {
               ),
               redirects:
                 Array.isArray(redirQ) && redirQ.length > 0 ? redirQ : null,
-              // null when every check failed, so missing headers aren't reported as a regression
               headerChanges: hasHeaders ? diffHeaders(oldH, newH) : null,
               currentSecurityHeaders: hasHeaders
                 ? auditSecurityHeaders(newH)
@@ -255,7 +239,6 @@ export class ChatAgent extends AIChatAgent<Env> {
             };
           }
         }),
-        // ── response time trends ──────────────────────────────────
         getResponseTimeTrend: tool({
           description:
             "Response time trend data grouped by hour or day, including stddev per period.",
@@ -280,7 +263,6 @@ export class ChatAgent extends AIChatAgent<Env> {
             const arr = Array.isArray(rows) ? rows : [];
             if (arr.length === 0)
               return { message: "No trend data found.", url };
-            // group in JS so we can compute stddev per period
             const grouped = new Map<string, number[]>();
             for (const r of arr) {
               const period = r.period as string;
@@ -300,7 +282,6 @@ export class ChatAgent extends AIChatAgent<Env> {
             return { url, groupBy, periods };
           }
         }),
-        // ── monitored sites list ──────────────────────────────────
         listMonitoredSites: tool({
           description:
             "List all checked URLs with total checks, last check time, and redirect count.",
@@ -315,7 +296,6 @@ export class ChatAgent extends AIChatAgent<Env> {
             return { sites: arr };
           }
         }),
-        // ── header history + security audit ───────────────────────
         getHeaderHistory: tool({
           description:
             "Security headers from the last N checks for a URL, with a diff between earliest and latest.",
@@ -335,13 +315,11 @@ export class ChatAgent extends AIChatAgent<Env> {
             const arr = Array.isArray(rows) ? rows : [];
             if (arr.length === 0)
               return { message: "No header records found.", url };
-            // per-check security audit using shared helper
             const checks = arr.map((row) => ({
               id: row.id,
               checked_at: row.checked_at,
               ...auditSecurityHeaders(parseHeaders(row.headers))
             }));
-            // diff oldest vs newest in this batch
             const oldH = parseHeaders(arr[arr.length - 1]?.headers);
             const newH = parseHeaders(arr[0]?.headers);
             return {
@@ -355,9 +333,7 @@ export class ChatAgent extends AIChatAgent<Env> {
             };
           }
         }),
-        // ── scheduling ────────────────────────────────────────────
-        // scheduleSchema.description is free text — we add an explicit url
-        // field so the alarm payload is always a valid fetch target
+        // the alarm needs a validated URL because schedule descriptions are free text
         scheduleSiteCheck: tool({
           description: "Schedule recurring or delayed monitoring for a URL.",
           inputSchema: scheduleSchema.extend({
@@ -399,13 +375,12 @@ export class ChatAgent extends AIChatAgent<Env> {
           }
         })
       },
-      stopWhen: stepCountIs(5), // cap multi-step tool calling at 5 rounds
+      stopWhen: stepCountIs(5),
       abortSignal: options?.abortSignal
     });
     return result.toUIMessageStreamResponse();
   }
 
-  // dashboard data for the sidebar — sites list + scheduled tasks
   @callable()
   getDashboardData() {
     const sites = this.sql<{
@@ -426,7 +401,6 @@ export class ChatAgent extends AIChatAgent<Env> {
     return { sites, tasks };
   }
 
-  // response time series for charting — returns [timestamp_ms, ms][] tuples
   @callable()
   getResponseTimeSeries(url: string): {
     url: string;
@@ -456,13 +430,11 @@ export class ChatAgent extends AIChatAgent<Env> {
     };
   }
 
-  // runs on scheduled alarm — payload is a URL (set by scheduleSiteCheck)
   async executeTask(url: string, _task: Schedule<string>) {
     await this.fetchAndLog(url);
   }
 }
 
-// worker entrypoint — routes WebSocket upgrades to the DO, 404s everything else
 export default {
   async fetch(request: Request, env: Env) {
     return (

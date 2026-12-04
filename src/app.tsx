@@ -67,9 +67,7 @@ function Chat() {
               timeout: 5000
             });
           }
-        } catch {
-          // not JSON or not our event
-        }
+        } catch {}
       },
       [toasts]
     )
@@ -113,8 +111,6 @@ function Chat() {
     if (wasStreaming.current && !isStreaming) {
       setDashboardRevision((revision) => revision + 1);
       const last = messages[messages.length - 1];
-      // an in check rather than isToolUIPart: useAgentChat returns ai 6 parts,
-      // and the ai 7 guard narrows them so output-available looks impossible
       const available =
         last?.role === "assistant" &&
         last.parts.some((part) =>
@@ -158,7 +154,6 @@ function Chat() {
     e.preventDefault();
     e.stopPropagation();
     setIsDragging(false);
-    // drop handling is inside ChatInput now
   }, []);
 
   const handleSend = useCallback(
@@ -223,7 +218,6 @@ function Chat() {
             </div>
           )}
 
-          {/* header */}
           <header className="shrink-0 px-3 sm:px-5 py-3 bg-kumo-base border-b border-kumo-line">
             <div className="max-w-3xl mx-auto flex flex-wrap gap-3 items-center justify-between">
               <div className="flex flex-wrap items-center gap-3">
@@ -275,7 +269,6 @@ function Chat() {
             </div>
           </header>
 
-          {/* messages */}
           <section
             ref={conversationRef}
             className="flex-1 min-h-32 overflow-y-auto"
@@ -350,7 +343,6 @@ function Chat() {
                       </pre>
                     )}
 
-                    {/* tool parts */}
                     {message.parts.filter(isToolUIPart).map((part) => (
                       <ToolPartView
                         key={part.toolCallId}
@@ -359,7 +351,6 @@ function Chat() {
                       />
                     ))}
 
-                    {/* reasoning parts */}
                     {message.parts
                       .filter(
                         (part) =>
@@ -410,7 +401,6 @@ function Chat() {
                         );
                       })}
 
-                    {/* image parts */}
                     {message.parts
                       .filter(
                         (
@@ -434,7 +424,6 @@ function Chat() {
                         </div>
                       ))}
 
-                    {/* text parts */}
                     {message.parts
                       .filter((part) => part.type === "text")
                       .map((part, i) => {

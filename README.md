@@ -121,10 +121,10 @@ pnpm check:size   # every tracked file under 5,000 tokens
 staged file over 5,000 tokens (bytes / 4). Lockfiles, generated files,
 binaries and vendored code are skipped. CI runs the same check on every file.
 
-`src/app.tsx` and `src/server.ts` were already over the limit, so
-`.token-size-baseline.json` records their size. You can edit them as long as
-they don't grow. The baseline may only shrink: CI fails if it gains a file or
-a ceiling goes up. After shrinking a file, run
+`.token-size-baseline.json` records the size of files that were already over
+the limit. You can edit them as long as they don't grow. The baseline may only
+shrink. CI fails if it gains a file or a ceiling goes up. After shrinking a
+file, run
 `node scripts/token-size.mjs --shrink` to lower its ceiling, and the entry
 drops out once the file is under the limit.
 

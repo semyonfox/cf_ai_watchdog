@@ -59,7 +59,7 @@ export function createAnonymousTelemetry(
     name: CountName | ErrorName,
     route: Route
   ) {
-    // optional reporting must never interrupt the product, even if privacy APIs throw
+    // reporting must stay optional even when the browser privacy API throws
     try {
       if (!configured || disabled || inFlight || environment.privacyBlocked())
         return;
@@ -81,21 +81,17 @@ export function createAnonymousTelemetry(
         return;
       const controller = environment.controller();
       let timer: number;
-      // arm the timeout before dispatch; setup failure must not leave a pending request
+      // arm the timeout before dispatch so a setup failure cannot leave a pending request
       timer = environment.schedule(() => {
         try {
           controller.abort();
-        } catch {
-          /* reporting remains optional */
-        }
+        } catch {}
       }, 2000);
       inFlight = controller;
       const cleanup = () => {
         try {
           environment.cancel(timer);
-        } catch {
-          /* no retry or persistent queue */
-        }
+        } catch {}
         if (inFlight === controller) inFlight = null;
       };
       const body = JSON.stringify({
@@ -125,9 +121,7 @@ export function createAnonymousTelemetry(
       } catch {
         cleanup();
       }
-    } catch {
-      /* unreadable privacy settings or unavailable APIs drop the event */
-    }
+    } catch {}
   }
 
   return {
@@ -137,9 +131,7 @@ export function createAnonymousTelemetry(
       if (disabled) {
         try {
           inFlight?.abort();
-        } catch {
-          /* do not affect app flow */
-        }
+        } catch {}
       }
     },
     count(name: CountName, route: Route = "app") {

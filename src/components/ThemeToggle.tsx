@@ -15,9 +15,7 @@ export function ThemeToggle() {
     document.documentElement.style.colorScheme = mode;
     try {
       localStorage.setItem("theme", mode);
-    } catch {
-      /* theme remains usable without storage */
-    }
+    } catch {}
   }, [dark]);
 
   return (

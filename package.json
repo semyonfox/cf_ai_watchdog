@@ -18,11 +18,12 @@
     "deploy": "vite build && wrangler deploy",
     "types": "wrangler types env.d.ts --include-runtime false",
     "format": "oxfmt --write .",
-    "lint": "oxlint src/",
-    "check": "oxfmt --check . && oxlint src/ && tsc",
+    "lint": "oxlint src/ && pnpm check:comments",
+    "check": "oxfmt --check . && pnpm lint && tsc",
     "test": "node --test tests/*.test.mjs",
     "check:size": "node scripts/token-size.mjs --all",
-    "prepare": "git rev-parse --git-dir >/dev/null 2>&1 && git config core.hooksPath .githooks || true"
+    "prepare": "git rev-parse --git-dir >/dev/null 2>&1 && git config core.hooksPath .githooks || true",
+    "check:comments": "node scripts/check-comments.mjs"
   },
   "dependencies": {
     "@ai-sdk/react": "^4.0.192",

@@ -7,7 +7,6 @@ import {
   XIcon
 } from "@phosphor-icons/react";
 
-// shared type for message parts sent to the agent
 export type MessagePart =
   | { type: "text"; text: string }
   | { type: "file"; mediaType: string; url: string };
@@ -31,7 +30,6 @@ function fileToDataUri(file: File): Promise<string> {
   });
 }
 
-// reducer keeps all attachment state transitions in one place
 type AttachmentAction =
   | { kind: "add"; files: File[] }
   | { kind: "remove"; id: string }

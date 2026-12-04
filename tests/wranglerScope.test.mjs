@@ -2,9 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { experimental_readRawConfig } from "wrangler";
 
-// the internship brief limits this app to Workers, static assets, Workers AI
-// and SQLite-backed Durable Objects. a new top-level key means a new binding
-// or service, so it has to be a deliberate change to this list
+// ADR-0002
 const allowedKeys = new Set([
   "$schema",
   "name",

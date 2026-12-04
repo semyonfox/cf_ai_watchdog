@@ -1,12 +1,4 @@
 #!/usr/bin/env node
-// blocks files over 5,000 tokens (bytes / 4) so no single file eats an
-// agent's context window. the pre-commit hook checks staged blobs, ci checks
-// every tracked file because hooks are opt-in and easy to skip
-//
-//   node scripts/token-size.mjs                 check the index (pre-commit)
-//   node scripts/token-size.mjs --all           check every tracked file
-//   node scripts/token-size.mjs --base <ref>    also fail if the baseline grew
-//   node scripts/token-size.mjs --shrink        tighten the baseline in place
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { basename, extname } from "node:path";
@@ -183,14 +175,12 @@ function check(files, baseline) {
   return errors;
 }
 
-// the baseline may lose entries or lower ceilings, never gain or raise them
 function ratchet(baseline, baseRef) {
   git("rev-parse", "--verify", `${baseRef}^{commit}`);
   let text;
   try {
     text = git("show", `${baseRef}:${BASELINE}`).toString("utf8");
   } catch {
-    // the pr that introduces the baseline has nothing to compare against
     return [];
   }
   const before = readBaseline(text);
