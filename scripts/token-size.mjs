@@ -68,7 +68,7 @@ function advice(path) {
     case ".tsx":
     case ".jsx":
       return [
-        "one component per file: move each child component into src/components/",
+        "one component per file: give each child component its own file under src/components/",
         "move hooks and state logic into a use<Name>.ts file next to it",
         "move types and constants into their own module and import them"
       ];
