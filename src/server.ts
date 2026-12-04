@@ -17,6 +17,7 @@ import {
   diffHeaders,
   auditSecurityHeaders
 } from "./lib/helpers";
+import { scheduleCheck, cancelCheck, type ScheduleStore } from "./lib/schedule";
 
 const CHECK_TIMEOUT_MS = 15_000;
 
@@ -382,24 +383,15 @@ export class ChatAgent extends AIChatAgent<Env> {
               .describe("URL to monitor (must be fetch-compatible)")
           }),
           execute: async ({ url, when, description }) => {
-            if (when.type === "no-schedule")
-              return "Not a valid schedule input";
             if (!isHttpUrl(url)) return `Not a valid http or https URL: ${url}`;
-            const input =
-              when.type === "scheduled"
-                ? when.date
-                : when.type === "delayed"
-                  ? when.delayInSeconds
-                  : when.type === "cron"
-                    ? when.cron
-                    : null;
-            if (!input) return "Invalid schedule type";
-            try {
-              this.schedule(input, "executeTask", url);
-              return `Monitoring scheduled for ${url}: "${description}" (${when.type}: ${input})`;
-            } catch (error) {
-              return `Error scheduling task: ${error}`;
-            }
+            const outcome = await scheduleCheck(
+              this.scheduleStore(),
+              when,
+              url
+            );
+            return outcome.ok
+              ? `Monitoring scheduled for ${url}: "${description}" (ID ${outcome.id})`
+              : `Error scheduling ${url}: ${outcome.error}`;
           }
         }),
         getScheduledTasks: tool({
@@ -416,12 +408,11 @@ export class ChatAgent extends AIChatAgent<Env> {
             taskId: z.string().describe("The ID of the task to cancel")
           }),
           execute: async ({ taskId }) => {
-            try {
-              this.cancelSchedule(taskId);
-              return `Task ${taskId} cancelled.`;
-            } catch (error) {
-              return `Error cancelling task: ${error}`;
-            }
+            const outcome = await cancelCheck(this.scheduleStore(), taskId);
+            if (outcome.ok) return `Task ${taskId} cancelled.`;
+            return outcome.error === "not-found"
+              ? `No scheduled task with ID ${taskId}.`
+              : `Error cancelling task ${taskId}: ${outcome.detail}`;
           }
         })
       },
@@ -472,6 +463,13 @@ export class ChatAgent extends AIChatAgent<Env> {
           response_time
         ])
         .filter(([timestamp]) => Number.isFinite(timestamp))
+    };
+  }
+
+  private scheduleStore(): ScheduleStore {
+    return {
+      schedule: (trigger, url) => this.schedule(trigger, "executeTask", url),
+      cancelSchedule: (id) => this.cancelSchedule(id)
     };
   }
 
