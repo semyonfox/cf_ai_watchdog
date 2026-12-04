@@ -226,3 +226,16 @@ the brief (kept outside the repo, quoted here in part):
 - rebuilt #21 on master, since master had rewritten the files it touched
 - found that agents 0.34 and @cloudflare/ai-chat 0.12 move the scheduled tasks and chat history into new tables on first boot and drop the old ones, so a rollback would lose both. #21 now keeps agents 0.21 and ai-chat 0.10, and the move to 0.34 is a stacked follow-up
 - the schedule and cancel tools never awaited their promises, so cancelling an unknown task still said it was cancelled
+
+### 2026-12-04T10:58:00Z - finish the agents 0.34 follow-up
+
+**prompt (lead agent → grok):**
+
+> You are on Grok 4.7 now. Continue the P5 takeover of both pull requests 21 and 27. Do not open replacement PRs. Bring each branch up to date with its base if behind, address real review comments, and test. For each, say whether it is a one-way door. If one is, split a reversible PR and a stacked follow-up. Do not touch 29 or 28. When CI and review are clean, stop. Never merge, never push the default branch, never deploy.
+
+**actions taken:**
+
+- kept the reversible dependency update on agents 0.21 and ai-chat 0.10
+- stacked agents 0.34 and ai-chat 0.12 on that branch. on first boot they copy cf_agents_schedules and cf_ai_chat_agent_messages into new tables and drop the old ones
+- switched the worker to createAI and listSchedules for that stack
+- ran pnpm check, pnpm test (15 passed) and vite build, then called getDashboardData on a local preview and got an empty dashboard back

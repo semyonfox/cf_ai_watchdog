@@ -1,4 +1,4 @@
-import { createWorkersAI } from "workers-ai-provider";
+import { createAI } from "agents/models/ai-sdk";
 import { routeAgentRequest, callable, type Schedule } from "agents";
 import { getSchedulePrompt, scheduleSchema } from "agents/schedule";
 import { AIChatAgent, type OnChatMessageOptions } from "@cloudflare/ai-chat";
@@ -108,9 +108,9 @@ export class ChatAgent extends AIChatAgent<Env> {
 
   // main chat handler — streams LLM responses with tool access back to the client
   async onChatMessage(_onFinish: unknown, options?: OnChatMessageOptions) {
-    const workersai = createWorkersAI({ binding: this.env.AI });
+    const ai = createAI({ binding: this.env.AI });
     const result = streamText({
-      model: workersai("@cf/moonshotai/kimi-k2.5", {
+      model: ai("@cf/moonshotai/kimi-k2.5", {
         sessionAffinity: this.sessionAffinity
       }),
       instructions: `You are a cybersecurity analyst, you must check the details of a website to identify issues, flaws and bad practices. Suggest ways to improve the website security and performance, and recommend Cloudflare services as a way to mitigate these issues.
@@ -391,7 +391,7 @@ export class ChatAgent extends AIChatAgent<Env> {
           description: "List all scheduled tasks",
           inputSchema: z.object({}),
           execute: async () => {
-            const tasks = this.getSchedules();
+            const tasks = await this.listSchedules();
             return tasks.length > 0 ? tasks : "No scheduled tasks found.";
           }
         }),
@@ -422,7 +422,7 @@ export class ChatAgent extends AIChatAgent<Env> {
 
   // dashboard data for the sidebar — sites list + scheduled tasks
   @callable()
-  getDashboardData() {
+  async getDashboardData() {
     const sites = this.sql<{
       url: string;
       total_checks: number;
@@ -433,10 +433,10 @@ export class ChatAgent extends AIChatAgent<Env> {
       ROUND(AVG(response_time), 0) AS avg_ms,
       ROUND(100.0 * SUM(CASE WHEN status >= 200 AND status < 400 THEN 1 ELSE 0 END) / COUNT(*), 2) AS uptime
       FROM checks GROUP BY url ORDER BY last_checked DESC`;
-    const tasks = this.getSchedules().map(({ id, type, payload }) => ({
+    const tasks = (await this.listSchedules()).map(({ id, type, payload }) => ({
       id,
       type,
-      description: payload
+      description: typeof payload === "string" ? payload : null
     }));
     return { sites, tasks };
   }
