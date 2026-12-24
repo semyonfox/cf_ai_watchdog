@@ -11,7 +11,6 @@ import {
 } from "ai";
 import { z } from "zod";
 import {
-  inlineDataUrls,
   stddev,
   parseHeaders,
   diffHeaders,
@@ -115,7 +114,7 @@ export class ChatAgent extends AIChatAgent<Env> {
       When presenting analytics, give clear summaries with percentages and trends. Flag any concerning patterns like rising response times, high stddev, frequent non-200 statuses, or security header regressions.`,
       // prune old tool call results to keep context window manageable
       messages: pruneMessages({
-        messages: inlineDataUrls(await convertToModelMessages(this.messages)),
+        messages: await convertToModelMessages(this.messages),
         toolCalls: "before-last-2-messages"
       }),
       tools: {
