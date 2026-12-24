@@ -163,25 +163,19 @@ export class ChatAgent extends AIChatAgent<Env> {
               )
           }),
           execute: async ({ url, since }) => {
-            // keep the optional clause in separate templates so interpolations stay bound values
-            const agg = since
-              ? this.sql`SELECT COUNT(*) AS total, ROUND(AVG(response_time),0) AS avg_ms,
+            // sql`` binds every value, so a missing cutoff becomes a date before any check
+            const from = since ?? "0000-01-01T00:00:00Z";
+            const agg = this.sql`SELECT COUNT(*) AS total, ROUND(AVG(response_time),0) AS avg_ms,
                   MIN(response_time) AS min_ms, MAX(response_time) AS max_ms, MIN(checked_at) AS first_at,
                   MAX(checked_at) AS last_at, ROUND(100.0*SUM(CASE WHEN status>=200 AND status<400 THEN 1 ELSE 0 END)/COUNT(*),2) AS uptime
-                  FROM checks WHERE url=${url} AND checked_at>=strftime('%Y-%m-%dT%H:%M:%fZ', ${since})`
-              : this.sql`SELECT COUNT(*) AS total, ROUND(AVG(response_time),0) AS avg_ms,
-                  MIN(response_time) AS min_ms, MAX(response_time) AS max_ms, MIN(checked_at) AS first_at,
-                  MAX(checked_at) AS last_at, ROUND(100.0*SUM(CASE WHEN status>=200 AND status<400 THEN 1 ELSE 0 END)/COUNT(*),2) AS uptime
-                  FROM checks WHERE url=${url}`;
+                  FROM checks WHERE url=${url} AND checked_at>=strftime('%Y-%m-%dT%H:%M:%fZ', ${from})`;
             const core = (Array.isArray(agg) ? agg[0] : agg) as
               | Record<string, unknown>
               | undefined;
             if (!core || core.total === 0)
               return { message: "No records found.", url };
             // SQLite has no built-in standard deviation, so calculate it in JS
-            const timesQ = since
-              ? this.sql`SELECT response_time FROM checks WHERE url=${url} AND checked_at>=strftime('%Y-%m-%dT%H:%M:%fZ', ${since})`
-              : this.sql`SELECT response_time FROM checks WHERE url=${url}`;
+            const timesQ = this.sql`SELECT response_time FROM checks WHERE url=${url} AND checked_at>=strftime('%Y-%m-%dT%H:%M:%fZ', ${from})`;
             const times = (Array.isArray(timesQ) ? timesQ : [])
               .map((r) => r.response_time)
               .filter((t): t is number => typeof t === "number");
@@ -190,18 +184,10 @@ export class ChatAgent extends AIChatAgent<Env> {
               sorted.length > 0
                 ? sorted[Math.floor(sorted.length * 0.95)]
                 : null;
-            const statusQ = since
-              ? this.sql`SELECT status, COUNT(*) AS count FROM checks WHERE url=${url} AND checked_at>=strftime('%Y-%m-%dT%H:%M:%fZ', ${since}) GROUP BY status ORDER BY count DESC`
-              : this.sql`SELECT status, COUNT(*) AS count FROM checks WHERE url=${url} GROUP BY status ORDER BY count DESC`;
-            const redirQ = since
-              ? this.sql`SELECT DISTINCT final_url, COUNT(*) AS times FROM checks WHERE url=${url} AND redirected=1 AND checked_at>=strftime('%Y-%m-%dT%H:%M:%fZ', ${since}) GROUP BY final_url ORDER BY times DESC`
-              : this.sql`SELECT DISTINCT final_url, COUNT(*) AS times FROM checks WHERE url=${url} AND redirected=1 GROUP BY final_url ORDER BY times DESC`;
-            const earliest = since
-              ? this.sql`SELECT headers FROM checks WHERE url=${url} AND checked_at>=strftime('%Y-%m-%dT%H:%M:%fZ', ${since}) AND headers IS NOT NULL ORDER BY checked_at ASC LIMIT 1`
-              : this.sql`SELECT headers FROM checks WHERE url=${url} AND headers IS NOT NULL ORDER BY checked_at ASC LIMIT 1`;
-            const latest = since
-              ? this.sql`SELECT headers FROM checks WHERE url=${url} AND checked_at>=strftime('%Y-%m-%dT%H:%M:%fZ', ${since}) AND headers IS NOT NULL ORDER BY checked_at DESC, id DESC LIMIT 1`
-              : this.sql`SELECT headers FROM checks WHERE url=${url} AND headers IS NOT NULL ORDER BY checked_at DESC, id DESC LIMIT 1`;
+            const statusQ = this.sql`SELECT status, COUNT(*) AS count FROM checks WHERE url=${url} AND checked_at>=strftime('%Y-%m-%dT%H:%M:%fZ', ${from}) GROUP BY status ORDER BY count DESC`;
+            const redirQ = this.sql`SELECT DISTINCT final_url, COUNT(*) AS times FROM checks WHERE url=${url} AND redirected=1 AND checked_at>=strftime('%Y-%m-%dT%H:%M:%fZ', ${from}) GROUP BY final_url ORDER BY times DESC`;
+            const earliest = this.sql`SELECT headers FROM checks WHERE url=${url} AND checked_at>=strftime('%Y-%m-%dT%H:%M:%fZ', ${from}) AND headers IS NOT NULL ORDER BY checked_at ASC LIMIT 1`;
+            const latest = this.sql`SELECT headers FROM checks WHERE url=${url} AND checked_at>=strftime('%Y-%m-%dT%H:%M:%fZ', ${from}) AND headers IS NOT NULL ORDER BY checked_at DESC, id DESC LIMIT 1`;
             const oldH = parseHeaders(
               Array.isArray(earliest) ? earliest[0]?.headers : null
             );

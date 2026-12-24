@@ -43,10 +43,8 @@ test("site analytics includes the same checks for equivalent cutoffs", (t) => {
     new URL("../src/server.ts", import.meta.url),
     "utf8"
   );
-  const aggregate = server.match(
-    /const agg = since\s*\? this\.sql`([^`]+)`/
-  )?.[1];
-  assert.ok(aggregate, "date-filtered analytics query missing");
+  const aggregate = server.match(/const agg = this\.sql`([^`]+)`/)?.[1];
+  assert.ok(aggregate, "analytics query missing");
 
   const db = new DatabaseSync(":memory:");
   t.after(() => db.close());
@@ -65,7 +63,7 @@ test("site analytics includes the same checks for equivalent cutoffs", (t) => {
   }
   insert.run("https://other.test", "2026-12-04T11:45:00.000Z");
 
-  const query = db.prepare(aggregate.replaceAll(/\$\{(?:url|since)\}/g, "?"));
+  const query = db.prepare(aggregate.replaceAll(/\$\{(?:url|from)\}/g, "?"));
   const cutoffs = [
     "2026-12-04T11:30:00.000Z",
     "2026-12-04T12:30:00+01:00",

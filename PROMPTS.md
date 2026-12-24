@@ -248,14 +248,10 @@ the task card (kept outside the repo, quoted here in part):
 > reliability decisions that still apply and update the comment baseline.
 > Run `pnpm run check` with reduced priority, open a PR and verify CI.
 
-### 2026-12-04T21:47:00Z
+### 2026-12-04T21:47:00Z - PR #35
 
-> Assess one library in a verified draft PR. Do not deploy.
+[Analytics cutoff prompts](docs/prompts/2026-12-04-analytics-cutoffs.md).
 
-### 2026-12-04T21:58:00Z
+### 2026-12-24T02:30:00Z - issues #31 and #32
 
-> Drop Drizzle. Keep the SQLite fix and regression.
-
-### 2026-12-04T22:02:00Z
-
-> Validate optional since dates with offsets in both tools. Verify and push.
+[Attachment and analytics query prompts](docs/prompts/2026-12-24-analytics.md).
